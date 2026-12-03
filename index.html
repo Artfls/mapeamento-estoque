@@ -1167,6 +1167,9 @@ async function lerPlanilha(e) {
         : `<p class="small muted" style="margin:0 0 6px">Quais clientes importar?</p>
       <div style="display:grid;gap:6px;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
       ${ord.map(([c, n], i) => `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="iSel" style="width:auto" value="${i}" checked> ${esc(c)} <span class="muted">(${n})</span></label>`).join("")}</div>`}
+      <div class="campo" style="margin-top:12px"><label for="iMin">Só puxar bobinas com saldo a partir de (kg)</label>
+        <input id="iMin" inputmode="numeric" value="${esc(LS.get("minSaldo", "700"))}" style="max-width:160px">
+        <span class="ajuda" id="iMinTxt"></span></div>
       <div style="display:grid;gap:8px;margin-top:12px;font-size:14px">
         <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="iModo" value="juntar" checked style="width:auto;margin-top:3px">
           <span><b>Juntar com a lista atual</b> (recomendado)<br><span class="muted small">Adiciona as bobinas novas, atualiza saldo e inspeção das que já existem e mantém todo o resto.</span></span></label>
@@ -1176,6 +1179,13 @@ async function lerPlanilha(e) {
       <p class="small muted" style="margin:10px 0 0">Os lotes já mapeados nunca são apagados pela importação.</p>
       <button class="pri" id="iOk" style="margin-top:12px">Importar</button>`;
     if (semCli) chipsCliente("iChips", "iCli");
+    const comLote = new Set(E.lotes.map(l => l.bobina));
+    const minKg = () => num(soDig($("iMin").value));
+    const contarMin = () => {
+      const m = minKg(), abaixo = base.filter(d => d.saldo < m), prot = abaixo.filter(d => comLote.has(d.bobina)).length;
+      $("iMinTxt").textContent = m ? `${abaixo.length} bobina(s) abaixo de ${m.toLocaleString("pt-BR")} kg serão ignoradas (e saem da lista, se já estiverem nela)` + (prot ? ` (exceto ${prot} que já têm lote bipado)` : "") : "Sem filtro: todas as bobinas entram.";
+    };
+    $("iMin").oninput = contarMin; contarMin();
     $("iOk").onclick = async () => {
       const modo = $("iPrev").querySelector('input[name="iModo"]:checked').value;
       let dados;
@@ -1187,6 +1197,9 @@ async function lerPlanilha(e) {
         dados = base.filter(d => sel.has(d.clienteArq)).map(d => Object.assign({}, d, {cliente: d.clienteArq}));
       }
       if (!dados.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
+      const m = minKg(); LS.set("minSaldo", String(m));
+      const baixas = new Set(dados.filter(d => d.saldo < m && !comLote.has(d.bobina)).map(d => d.bobina));
+      dados = dados.filter(d => !baixas.has(d.bobina));
       $("iOk").disabled = true; $("iOk").textContent = "Importando…";
       try {
         const fresco = await api("dados"); E.sistema = fresco.sistema;
@@ -1202,13 +1215,18 @@ async function lerPlanilha(e) {
             (d.produto || (a ? prodLimpo(a.produto) : "")) + (a && a.origem !== "manual" && ehManual(a) ? MK_MAN : "") + (manter ? MK_MOV : "")]);
         }
         let novas = 0, atual = 0, mantidas = 0;
+        baixas.forEach(b => vistos.add(b));
+        const atualS2 = new Map(E.sistema.map(x => [x.bobina, x]));
+        baixas.forEach(b => { const a = atualS2.get(b); if (a && (ehMovido(a) || ehManual(a)) && a.origem !== "manual") linhas.push(linhaSis(a, a.cliente, ehMovido(a))); });
         dados.forEach(d => atualS.has(d.bobina) ? atual++ : novas++);
         E.sistema.filter(x => x.origem !== "manual" && !vistos.has(x.bobina)).forEach(x => {
-          if (modo === "juntar" || ehMovido(x) || ehManual(x)) { linhas.push(linhaSis(x, x.cliente, ehMovido(x))); mantidas++; }
+          const protegida = ehMovido(x) || ehManual(x) || comLote.has(x.bobina);
+          if (!protegida && num(x.saldo_kg) < m) { baixas.add(x.bobina); return; }
+          if (modo === "juntar" || protegida) { linhas.push(linhaSis(x, x.cliente, ehMovido(x))); mantidas++; }
         });
         await api("importarSistema", {linhas});
         fecharModal(); await sincronizar(false);
-        toast(`${novas} nova(s), ${atual} atualizada(s)${mantidas ? `, ${mantidas} mantida(s)` : ""}`, 4500);
+        toast(`${novas} nova(s), ${atual} atualizada(s)${mantidas ? `, ${mantidas} mantida(s)` : ""}${baixas.size ? `, ${baixas.size} ignorada(s) por saldo baixo` : ""}`, 5000);
       } catch (err) { $("iErr").textContent = err.message; $("iOk").disabled = false; $("iOk").textContent = "Importar"; }
     };
   } catch (err) { $("iPrev").innerHTML = ""; $("iErr").textContent = err.message || "Não foi possível ler o arquivo."; }
