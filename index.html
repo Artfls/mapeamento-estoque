@@ -454,7 +454,8 @@ const rotuloCli = nome => { const g = splitCli(nome); return g.unidade ? `${g.gr
 
 // Botões de cliente (substitui a lista suspensa, que falha em alguns celulares)
 function listaClientes() {
-  const m = new Map(); E.sistema.forEach(s => { const c = normCli(s.cliente); m.set(c, (m.get(c) || 0) + 1); });
+  // "A DEFINIR" é só o limbo automático: não aparece como opção de cliente
+  const m = new Map(); E.sistema.forEach(s => { const c = normCli(s.cliente); if (splitCli(c).unidade !== A_DEFINIR) m.set(c, (m.get(c) || 0) + 1); });
   return [...m.entries()].sort((a, b) => rotuloCli(a[0]).localeCompare(rotuloCli(b[0]))).map(x => x[0]);
 }
 function chipsCliente(boxId, inputId, extras = []) {
