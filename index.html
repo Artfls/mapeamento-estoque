@@ -12,7 +12,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{
-  color-scheme:dark;
+  color-scheme:dark;--exc:#c4a1ff;--exc-bg:rgba(196,161,255,.15);
   --verde:#2e9e5b;--verde-h:#37b56a;--verde-bg:rgba(46,158,91,.16);
   --bg:#0e1411;--card:#151d19;--card2:#1b2520;--ink:#e7eeea;--ink2:#a5b3ac;--ink3:#6f7e76;--line:#26332c;--line2:#34443b;
   --head:#0a0f0c;--accent:var(--verde);--accent-bg:var(--verde-bg);--campo:#0f1613;
@@ -20,7 +20,7 @@
   --bad:#f28b82;--bad-bg:rgba(242,139,130,.14);--info:#7cb4f5;--info-bg:rgba(124,180,245,.14);--r:10px;
 }
 [data-tema="claro"]{
-  color-scheme:light;
+  color-scheme:light;--exc:#6b3fc4;--exc-bg:#efe7ff;
   --verde:#2e9e5b;--verde-h:#23804a;--verde-bg:rgba(46,158,91,.12);
   --bg:#f2f5f3;--card:#ffffff;--card2:#eef2ef;--ink:#16201a;--ink2:#53625a;--ink3:#86948c;--line:#dfe6e1;--line2:#cad4ce;
   --head:#ffffff;--campo:#ffffff;
@@ -84,6 +84,8 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .form .campo input{font-size:15px;padding:10px 12px}
 .dims{display:grid;gap:8px;grid-template-columns:1fr 1fr}
 .dims.blk{grid-template-columns:1fr 1fr 1fr}
+.dims.trap{grid-template-columns:1fr 1fr}
+.seg3{grid-template-columns:1fr 1fr 1fr}
 .sug{display:grid;gap:4px;margin-top:2px}
 .sug div{padding:10px 12px;border-radius:8px;font-size:14px}
 .sug .opt{background:var(--card2);cursor:pointer}
@@ -102,6 +104,58 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .kpi .s{font-size:12px;color:var(--ink3)}
 .barra{height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:6px}
 .barra i{display:block;height:100%;background:var(--verde)}
+.ptopo{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.gchips,.fchips{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.fchips{margin-bottom:10px}
+.gchips button,.fchips button{border-radius:999px;padding:6px 12px;font-size:13px}
+.gchips button.on,.fchips button.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.fchips button span{opacity:.75;margin-left:2px}
+.fchips button.f-exc:not(.on){border-color:var(--exc);color:var(--exc)}
+.grupo-unico{font-size:18px;letter-spacing:.02em}
+.aviso{background:var(--warn-bg);color:var(--warn);border-radius:var(--r);padding:10px 14px;margin-bottom:12px;font-size:14px}
+.aviso .link{color:var(--warn);text-decoration:underline}
+.hero{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:18px 20px}
+.hero-g{flex:none}
+.hero-t{flex:1;min-width:240px}
+.hero-t .l{font-size:12px;color:var(--ink2);text-transform:uppercase;letter-spacing:.05em}
+.hero-t .v{font-size:30px;font-weight:700;line-height:1.15}
+.hero-t .v span{font-size:16px;font-weight:500;color:var(--ink2)}
+.hero-t .falta{margin:4px 0 12px;color:var(--ink2)}
+.hero-t .falta b{color:var(--ink)}
+.leg{display:grid;gap:6px}
+.leg div{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;align-items:center;font-size:14px}
+.leg i{width:12px;height:12px;border-radius:3px}
+.leg b{text-align:right;font-variant-numeric:tabular-nums}
+.leg span{grid-column:2/4;font-size:12px;color:var(--ink3);margin-top:-3px}
+.exc-card{border-color:var(--exc);margin-bottom:12px}
+.exc-h{color:var(--exc);font-size:15px}
+.exc-l{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:baseline;font-size:13px;padding:5px 0;border-top:1px solid var(--line)}
+.exc-v{color:var(--exc)}
+.ok-card{color:var(--ok);margin-bottom:12px;font-size:14px}
+.sec h3{margin:0 0 10px;font-size:15px}
+.card.sec{margin-bottom:12px}
+.uni-r{padding:8px 0;cursor:pointer;border-top:1px solid var(--line)}
+.uni-r:first-of-type{border-top:0}
+.uni-r:hover .uni-t b{color:var(--verde-h)}
+.uni-t{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.uni-t .pct{margin-left:auto}
+.emp{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--card2)}
+.emp i{display:block;height:100%}
+.bcard{padding:0;margin-bottom:8px;overflow:hidden}
+.bc-h{padding:11px 14px;cursor:pointer}
+.bc-h:hover{background:var(--card2)}
+.bc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bc-n{font-size:16px}
+.bc-st{margin-left:auto}
+.bc-nums{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:5px 0 6px}
+.bc-nums b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bc-body{border-top:1px solid var(--line);padding:6px 14px 12px;background:var(--bg)}
+.lanc{display:grid;grid-template-columns:auto minmax(120px,1.4fr) auto minmax(80px,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lanc-p{font-variant-numeric:tabular-nums;white-space:nowrap}
+.lanc .acoes button{padding:4px 7px;font-size:12px;margin-left:3px}
+.bc-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.bc-acoes button{padding:6px 12px;font-size:13px}
+.badge.b-exc{background:var(--exc-bg);color:var(--exc)}
 .selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--verde);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:94vw;white-space:nowrap}
 .selbar button{white-space:nowrap}
 body.comsel main{padding-bottom:90px}
@@ -182,6 +236,13 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   .kpi .v{font-size:20px}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tile .p{font-size:20px}
+  .hero{padding:14px;gap:14px;justify-content:center}
+  .hero-t .v{font-size:24px}
+  .lanc{grid-template-columns:auto 1fr auto;row-gap:4px}
+  .lanc-loc,.lanc-q{grid-column:1/3}
+  .lanc .acoes{grid-column:3;grid-row:2/4;align-self:center}
+  .exc-l{grid-template-columns:auto 1fr auto}
+  .exc-l>span:nth-child(3){grid-column:1/3;grid-row:2}
   .selbar{left:10px;right:10px;transform:none;width:auto;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
   .hide-sm{display:none}
   tr.lotes-row>td{padding-left:10px}
@@ -233,9 +294,10 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
         </div>
         <input type="file" id="fotoInput" accept="image/*" capture="environment" class="hidden">
 
-        <div class="seg">
+        <div class="seg seg3">
           <button id="tSliter" data-t="SLITER">SLITER</button>
           <button id="tBlk" data-t="BLK">BLK</button>
+          <button id="tTrap" data-t="TRAP">TRAP</button>
         </div>
 
         <div class="campo">
@@ -248,10 +310,11 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
         </div>
 
         <div class="campo">
-          <label>Dimensional <span class="muted tiny">(sem vírgula: 150 = 1,50)</span></label>
+          <label>Dimensional <span class="muted tiny">(espessura sem vírgula: 2 = 2,0 · 15 = 1,5 · 125 = 1,25)</span></label>
           <div class="dims" id="cDims">
             <input id="cEsp" inputmode="numeric" placeholder="Esp.">
             <input id="cLar" inputmode="decimal" placeholder="Largura">
+            <input id="cMed" inputmode="decimal" placeholder="Medida 2" class="hidden">
             <input id="cCom" inputmode="decimal" placeholder="Compr." class="hidden">
           </div>
           <div class="ajuda" id="cDimTxt"></div>
@@ -282,24 +345,18 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
 
     <!-- ---------- PAINEL ---------- -->
     <section id="painel" class="hidden">
-      <div class="resumo" id="resumo"></div>
-      <div class="tiles" id="tiles"></div>
-      <div class="tiles-mais" id="tilesMais"></div>
-      <div class="pessoas" id="pessoas"></div>
+      <div class="ptopo"><div class="gchips" id="gChips"></div><button class="pri" id="btnExcel">⬇ Baixar Excel</button></div>
       <div class="abas" id="abas">
-        <button data-a="clientes" class="on">Clientes</button>
-        <button data-a="pendencias">Pendências <span id="nPend" class="badge b-warn"></span></button>
+        <button data-a="resumo">Resumo</button>
+        <button data-a="bobinas">Bobinas</button>
+        <button data-a="pend">Pendências <span id="nPend" class="badge b-warn"></span></button>
       </div>
-      <div id="abaClientes">
-        <div class="filtros">
-          <input id="fBusca" placeholder="Buscar bobina ou inspeção">
-          <div class="seg2" id="fStatus">
-            <button data-s="todas" class="on">Todas</button>
-            <button data-s="encontradas">Encontradas</button>
-            <button data-s="nao">Não encontradas</button>
-          </div>
-        </div>
-        <div id="listaClientes"></div>
+      <div id="abaResumo"></div>
+      <div id="abaBobinas" class="hidden">
+        <div class="filtros"><input id="bBusca" inputmode="numeric" placeholder="Buscar bobina ou inspeção"></div>
+        <div class="fchips" id="bFiltros"></div>
+        <div class="fchips" id="bUnis"></div>
+        <div id="listaBob"></div>
       </div>
       <div id="abaPend" class="hidden"></div>
     </section>
@@ -421,7 +478,7 @@ function lerObs(obs) {
   return i < 0 ? {loc: r.trim(), desc: ""} : {loc: r.slice(0, i).trim(), desc: r.slice(i + SEP_LOC.length).trim()};
 }
 const montarObs = (loc, desc) => loc ? "📍 " + loc + (desc ? SEP_LOC + desc : "") : desc;
-const dimTexto = l => [l.espessura, l.largura, l.tipo === "BLK" ? l.comprimento : ""].filter(Boolean).join(" × ");
+const dimTexto = l => [l.espessura, l.largura, l.tipo !== "SLITER" ? l.comprimento : ""].filter(Boolean).join(" × ");
 
 function toast(msg, ms = 2600) {
   const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
@@ -441,7 +498,7 @@ const E = {
   sistema: LS.get("sistema", []), lotes: LS.get("lotes", []),
   fila: [], ultimaSync: 0, erroSync: "",
   tipo: LS.get("tipo", "SLITER"), foto: null,
-  aba: "clientes", fPessoa: "", fCliente: "", verTodos: false, sel: new Set(), fStatus: "todas", fBusca: "",
+  aba: "resumo", fPessoa: "", fCliente: "", fGrupo: "", fUni: "", limite: 60, verTodos: false, sel: new Set(), fStatus: "faltando", fBusca: "",
   abertos: new Set(LS.get("abertos", []))
 };
 
@@ -550,7 +607,7 @@ async function processarFila() {
       } catch (e) {
         E.erroSync = /código/i.test(e.message) ? e.message : "Sem conexão. Tentando de novo…";
         break;
-      } finally { renderSync(); renderColeta(); }
+      } finally { render(); }
     }
   } finally {
     enviando = false;
@@ -614,15 +671,18 @@ function calcular() {
   const bobinas = E.sistema.map(s => {
     const ls = porBob.get(s.bobina) || [];
     const saldo = num(s.saldo_kg);
-    // Bobina cadastrada no app (manual) não tem saldo conhecido: achou lote = encontrada.
-    let status = ls.length ? (saldo <= 0 && !ehManual(s) ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
-    return {
+    const achado = ls.reduce((t, l) => t + num(l.peso_kg), 0), sal = Math.max(0, saldo);
+    const resolvido = Math.min(achado, sal), falta = Math.max(0, sal - achado), exced = Math.max(0, achado - sal);
+    // Excedente: qualquer quilo acima do saldo. Resolvida: falta até 500 kg.
+    const status = exced > 0 ? "exced" : !ls.length ? (sal > 0 ? "nao" : "vazia") : falta <= LIM_RESOLVIDA ? "ok" : "parcial";
+    return {achado, resolvido, falta, exced,
       bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), ...splitCli(s.cliente), saldo, produto: prodLimpo(s.produto),
       manual: ehManual(s), movido: ehMovido(s), lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
     };
   });
   const fora = [];
-  porBob.forEach((ls, b) => { if (!sis.has(b)) fora.push({bobina: b, lotes: ls}); });
+  porBob.forEach((ls, b) => { if (!sis.has(b)) { const achado = ls.reduce((t, l) => t + num(l.peso_kg), 0);
+    fora.push({bobina: b, lotes: ls, fora: true, saldo: 0, achado, resolvido: 0, falta: 0, exced: achado, status: "exced", grupo: "", unidade: "", inspecao: "", produto: "", peso: achado}); } });
 
   const pessoas = new Map();
   lotes.forEach(l => {
@@ -704,14 +764,12 @@ function render() { renderSync(); if (E.modo === "celular") renderColeta(); else
 // ---------------------------------------------------------------------
 function setTipo(t) {
   E.tipo = t; LS.set("tipo", t);
-  $("tSliter").classList.toggle("on", t === "SLITER");
-  $("tBlk").classList.toggle("on", t === "BLK");
-  $("cCom").classList.toggle("hidden", t !== "BLK");
-  $("cDims").classList.toggle("blk", t === "BLK");
+  setTipoVisual();
   atualizarAjuda();
 }
 $("tSliter").onclick = () => setTipo("SLITER");
 $("tBlk").onclick = () => setTipo("BLK");
+$("tTrap").onclick = () => setTipo("TRAP");
 
 $("fotoBox").onclick = () => $("fotoInput").click();
 $("fotoInput").onchange = async e => {
@@ -746,17 +804,26 @@ function comprimir(file, max = 1600, q = 0.72) {
 }
 
 const soDig = s => String(s).replace(/\D/g, "");
-function espFmt() { const d = soDig($("cEsp").value); return d ? (parseInt(d, 10) / 100).toFixed(2).replace(".", ",") : ""; }
+// Espessura sem vírgula: 1 dígito = inteiro (2 -> 2,0); 2 dígitos = uma casa (15 -> 1,5); 3 dígitos = duas casas (125 -> 1,25)
+function espDe(v) { const d = soDig(v).slice(0, 3); return !d ? "" : d.length === 1 ? d + ",0" : d[0] + "," + d.slice(1); }
+function espFmt() { return espDe($("cEsp").value); }
+// Monta as medidas do lote conforme o tipo. Comprimento sempre no fim; no TRAP as duas medidas do meio ficam juntas na "largura".
+function medidasDe(tipo, esp, lar, med, com) {
+  const L = medFmt(lar), M = medFmt(med), C = soDig(com);
+  if (tipo === "TRAP") return {espessura: espDe(esp), largura: L && M ? L + " × " + M : "", comprimento: C, ok: !!(espDe(esp) && L && M && C)};
+  if (tipo === "BLK") return {espessura: espDe(esp), largura: L, comprimento: C, ok: !!(espDe(esp) && L && C)};
+  return {espessura: espDe(esp), largura: L, comprimento: "", ok: !!(espDe(esp) && L)};
+}
 function medFmt(v) { const s = String(v).trim().replace(".", ","); if (!s) return ""; return /,/.test(s) ? s : s + ",0"; }
 
 function atualizarAjuda() {
-  const partes = [espFmt(), medFmt($("cLar").value), E.tipo === "BLK" ? soDig($("cCom").value) : ""].filter(Boolean);
-  $("cDimTxt").textContent = partes.length ? partes.join(" × ") + (E.tipo === "BLK" ? " (blank)" : " (rolo)") : "";
+  const partes = [espFmt(), medFmt($("cLar").value), E.tipo === "TRAP" ? medFmt($("cMed").value) : "", E.tipo !== "SLITER" ? soDig($("cCom").value) : ""].filter(Boolean);
+  $("cDimTxt").textContent = partes.length ? partes.join(" × ") + ({SLITER: " (rolo)", BLK: " (blank)", TRAP: " (trapézio)"}[E.tipo]) : "";
   const p = parseInt(soDig($("cPeso").value), 10);
   $("cPesoTxt").textContent = p ? "= " + fmtT(p) : "";
 }
-["cEsp", "cLar", "cCom", "cPeso"].forEach(id => $(id).addEventListener("input", () => { atualizarAjuda(); $("cErr").textContent = ""; }));
-[["cEsp", "cLar"], ["cLar", () => E.tipo === "BLK" ? "cCom" : "cPeso"], ["cCom", "cPeso"]].forEach(([de, para]) =>
+["cEsp", "cLar", "cMed", "cCom", "cPeso"].forEach(id => $(id).addEventListener("input", () => { atualizarAjuda(); $("cErr").textContent = ""; }));
+[["cEsp", "cLar"], ["cLar", () => E.tipo === "TRAP" ? "cMed" : E.tipo === "BLK" ? "cCom" : "cPeso"], ["cMed", "cCom"], ["cCom", "cPeso"]].forEach(([de, para]) =>
   $(de).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $(typeof para === "function" ? para() : para).focus(); } }));
 $("cPeso").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("btnSalvar").click(); } });
 
@@ -794,12 +861,12 @@ $("cBob").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventD
 
 $("btnSalvar").onclick = async () => {
   const err = m => { $("cErr").textContent = m; };
-  const bob = soDig($("cBob").value), esp = espFmt(), lar = medFmt($("cLar").value);
-  const com = E.tipo === "BLK" ? soDig($("cCom").value) : "", peso = soDig($("cPeso").value);
+  const bob = soDig($("cBob").value);
+  const md = medidasDe(E.tipo, $("cEsp").value, $("cLar").value, $("cMed").value, $("cCom").value);
+  const esp = md.espessura, lar = md.largura, com = md.comprimento, peso = soDig($("cPeso").value);
   if (!E.foto) return err("Tire a foto do lote primeiro.");
   if (!bob) return err("Digite o número da bobina.");
-  if (!esp || !lar) return err("Preencha espessura e largura.");
-  if (E.tipo === "BLK" && !com) return err("Blank precisa do comprimento.");
+  if (!md.ok) return err(E.tipo === "SLITER" ? "Preencha espessura e largura." : E.tipo === "BLK" ? "Blank precisa de espessura, largura e comprimento." : "Trapézio precisa de espessura, as duas medidas e o comprimento.");
   if (!peso) return err("Digite o peso em kg.");
   const naoExiste = !E.sistema.some(s => s.bobina === bob) && !E.fila.some(f => f.bobina === bob && f._novoCliente);
   const novoCli = naoExiste ? normCli($("cCli").value) : "";
@@ -816,7 +883,7 @@ $("btnSalvar").onclick = async () => {
   await Fila.add(lote);
   E.fila.push(lote);
   limparFoto();
-  $("cLar").value = ""; $("cCom").value = ""; $("cPeso").value = ""; $("cDesc").value = "";
+  $("cLar").value = ""; $("cMed").value = ""; $("cCom").value = ""; $("cPeso").value = ""; $("cDesc").value = "";
   if (lote._moverPara) { const a = E.sistema.find(x => x.bobina === bob); if (a) a.cliente = lote._moverPara; E.troca = ""; $("cCli").value = ""; sugerir(); }
   atualizarAjuda(); renderSync(); renderColeta();
   toast(`Lote da bobina ${bob} salvo ✓`);
@@ -846,283 +913,293 @@ function renderColeta() {
   }).join("") : `<div class="muted small">Nenhum lote ainda. Tire a primeira foto!</div>`;
 }
 function setTipoVisual() {
-  $("tSliter").classList.toggle("on", E.tipo === "SLITER");
-  $("tBlk").classList.toggle("on", E.tipo === "BLK");
-  $("cCom").classList.toggle("hidden", E.tipo !== "BLK");
-  $("cDims").classList.toggle("blk", E.tipo === "BLK");
+  const t = E.tipo;
+  $("tSliter").classList.toggle("on", t === "SLITER");
+  $("tBlk").classList.toggle("on", t === "BLK");
+  $("tTrap").classList.toggle("on", t === "TRAP");
+  $("cMed").classList.toggle("hidden", t !== "TRAP");
+  $("cCom").classList.toggle("hidden", t === "SLITER");
+  $("cDims").classList.toggle("blk", t === "BLK");
+  $("cDims").classList.toggle("trap", t === "TRAP");
+  $("cLar").placeholder = t === "TRAP" ? "Medida 1" : "Largura";
 }
 
 // ---------------------------------------------------------------------
 //  PAINEL (PC)
 // ---------------------------------------------------------------------
 const STATUS = {
-  ok: ['<span class="badge b-ok">Encontrada</span>', "Encontrada"],
-  falta: ['<span class="badge b-bad">Não encontrada</span>', "Não encontrada"],
-  zero: ['<span class="badge b-warn">Saldo zerado</span>', "Achada no físico, mas o saldo dela no sistema é zero"],
+  ok: ['<span class="badge b-ok">Resolvida</span>', "Resolvida (falta até 500 kg)"],
+  parcial: ['<span class="badge b-warn">Parcial</span>', "Parcial (falta mais de 500 kg)"],
+  nao: ['<span class="badge b-bad">Não achada</span>', "Não achada"],
+  exced: ['<span class="badge b-exc">Excedente</span>', "Excedente (achado acima do saldo)"],
   vazia: ['<span class="badge b-mut">Sem saldo</span>', "Sem saldo e sem lote"]
 };
-
-document.querySelectorAll("#abas button").forEach(b => b.onclick = () => {
-  E.aba = b.dataset.a;
-  document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x === b));
-  $("abaClientes").classList.toggle("hidden", E.aba !== "clientes");
-  $("abaPend").classList.toggle("hidden", E.aba !== "pendencias");
-  renderPainel();
-});
-document.querySelectorAll("#fStatus button").forEach(b => b.onclick = () => {
-  E.fStatus = b.dataset.s;
-  document.querySelectorAll("#fStatus button").forEach(x => x.classList.toggle("on", x === b));
-  renderPainel();
-});
-$("fBusca").addEventListener("input", e => { E.fBusca = soDig(e.target.value); renderPainel(); });
+const LIM_RESOLVIDA = 500;
+const t1 = kg => (kg / 1000).toLocaleString("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1}) + " t";
 
 function alternar(chave) {
   E.abertos.has(chave) ? E.abertos.delete(chave) : E.abertos.add(chave);
   LS.set("abertos", [...E.abertos]); renderPainel();
 }
+function filtrarLotes(ls) { return ls; }
+
+// Soma por status, a partir de uma lista de bobinas calculadas
+function somar(bs) {
+  const r = {saldo: 0, resolvido: 0, faltaParc: 0, faltaNao: 0, exced: 0, n: {ok: 0, parcial: 0, nao: 0, exced: 0}};
+  bs.forEach(b => {
+    r.saldo += b.saldo; r.resolvido += b.resolvido; r.exced += b.exced;
+    if (b.status === "nao") r.faltaNao += b.falta; else r.faltaParc += b.falta;
+    if (r.n[b.status] !== undefined) r.n[b.status]++;
+  });
+  r.falta = r.faltaParc + r.faltaNao;
+  r.pct = r.saldo ? r.resolvido / r.saldo * 100 : 0;
+  return r;
+}
+
+function rosca(r, tam = 168) {
+  const R = 64, C = 2 * Math.PI * R, tot = r.saldo || 1;
+  const seg = [[r.resolvido, "var(--ok)"], [r.faltaParc, "var(--warn)"], [r.faltaNao, "var(--bad)"]];
+  let ac = 0;
+  const arcs = seg.filter(x => x[0] > 0).map(([v, cor]) => {
+    const len = v / tot * C, el = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${cor}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-ac}" transform="rotate(-90 80 80)"/>`;
+    ac += len; return el;
+  }).join("");
+  const pct = Math.floor(r.pct);
+  return `<svg viewBox="0 0 160 160" width="${tam}" height="${tam}" role="img" aria-label="${pct}% do saldo resolvido">
+    <circle r="${R}" cx="80" cy="80" fill="none" stroke="var(--card2)" stroke-width="20"/>${arcs}
+    <text x="80" y="80" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)">${pct}%</text>
+    <text x="80" y="102" text-anchor="middle" font-size="11" fill="var(--ink2)">resolvido</text></svg>`;
+}
+const barraEmp = r => { const t = r.saldo || 1;
+  return `<div class="emp"><i style="width:${r.resolvido / t * 100}%;background:var(--ok)"></i><i style="width:${r.faltaParc / t * 100}%;background:var(--warn)"></i><i style="width:${r.faltaNao / t * 100}%;background:var(--bad)"></i></div>`; };
 
 function renderPainel() {
   if (E.modo !== "pc") return;
   const C = calcular();
-  const comSaldo = C.bobinas.filter(b => b.saldo > 0);
-  const achadas = comSaldo.filter(b => b.lotes.length).length;
-  const pct = comSaldo.length ? Math.round(achadas / comSaldo.length * 100) : 0;
-  const pesoMap = C.lotes.reduce((t, l) => t + num(l.peso_kg), 0);
-  const saldoTot = comSaldo.reduce((t, b) => t + b.saldo, 0);
+  // grupos disponíveis
+  const grupos = [...new Set(C.bobinas.map(b => b.grupo))].sort();
+  if (E.fGrupo && !grupos.includes(E.fGrupo)) E.fGrupo = "";
+  $("gChips").innerHTML = grupos.length > 1 ? [["", "Todos"]].concat(grupos.map(g => [g, g])).map(([v, n]) =>
+    `<button data-g="${esc(v)}" class="${E.fGrupo === v ? "on" : ""}">${esc(n)}</button>`).join("") : (grupos[0] ? `<b class="grupo-unico">${esc(grupos[0])}</b>` : "");
+  $("gChips").querySelectorAll("[data-g]").forEach(b => b.onclick = () => { E.fGrupo = b.dataset.g; E.fUni = ""; renderPainel(); });
+
+  const bsG = C.bobinas.filter(b => b.status !== "vazia" && (!E.fGrupo || b.grupo === E.fGrupo));
+  const foraG = E.fGrupo ? [] : C.fora;
   const nDup = C.lotes.filter(l => l._dup).length;
-  const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup + C.bobinas.filter(b => b.unidade === A_DEFINIR).length;
-
-  const pessoaPeso = ls => filtrarLotes(ls).reduce((t, l) => t + num(l.peso_kg), 0);
-  $("resumo").innerHTML = (E.dupSis ? `<span style="flex-basis:100%;color:var(--warn)">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup" style="color:var(--warn);text-decoration:underline">Corrigir agora</button></span>` : "") + `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
-    <span><b>${C.lotes.length}</b> lotes</span><span><b>${fmtT(pesoMap)}</b> mapeadas no total</span>
-    <span><b>${C.pessoas.length}</b> pessoa(s)</span>
-    ${nPend ? `<span class="pend" id="irPend"><b>${nPend}</b> pendência(s) ›</span>` : '<span style="color:var(--ok)">sem pendências ✓</span>'}
-    <button class="pri" id="btnExcel" style="margin-left:auto;padding:6px 12px;font-size:13px">⬇ Baixar Excel</button>`;
-  $("btnExcel").onclick = exportar;
-  if ($("btnDup")) $("btnDup").onclick = corrigirDuplicadas;
-  if ($("irPend")) $("irPend").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
-
-  const porCli = new Map();
-  C.bobinas.forEach(b => {
-    const c = porCli.get(b.grupo) || {nome: b.grupo, mapeado: 0, saldo: 0, unids: new Set()};
-    c.mapeado += pessoaPeso(b.lotes); if (b.saldo > 0) c.saldo += b.saldo; if (b.unidade) c.unids.add(b.unidade); porCli.set(b.grupo, c);
-  });
-  const clis = [...porCli.values()].sort((a, b) => b.mapeado - a.mapeado || b.saldo - a.saldo);
-  const LIM = 6, mostra = E.verTodos ? clis : clis.slice(0, LIM);
-  if (E.fCliente && !mostra.some(c => c.nome === E.fCliente)) { const c = clis.find(x => x.nome === E.fCliente); if (c) mostra.push(c); }
-  $("tiles").innerHTML = mostra.map(c => {
-    const pct = c.saldo ? Math.min(100, Math.round(c.mapeado / c.saldo * 100)) : 0;
-    return `<button class="tile ${E.fCliente === c.nome ? "on" : ""}" data-cli="${esc(c.nome)}" title="${esc(c.nome)}">
-      <div class="n">${esc(c.nome)}</div><div class="p">${fmtT(c.mapeado)}</div>
-      <div class="s">de ${fmtT(c.saldo)} no sistema${c.unids.size > 1 ? ` · ${c.unids.size} unidades` : ""}</div><div class="barra"><i style="width:${pct}%"></i></div></button>`;
-  }).join("");
-  $("tiles").querySelectorAll("[data-cli]").forEach(t => t.onclick = () => {
-    E.fCliente = E.fCliente === t.dataset.cli ? "" : t.dataset.cli;
-    if (E.fCliente) { E.abertos.add("g:" + E.fCliente); LS.set("abertos", [...E.abertos]); }
-    if (E.aba !== "clientes") document.querySelector('#abas [data-a="clientes"]').click(); else renderPainel();
-  });
-  $("tilesMais").innerHTML = (clis.length > LIM ? `<button class="link small" id="verTodos">${E.verTodos ? "Mostrar só os principais" : `Ver todos os clientes (${clis.length})`}</button>` : "")
-    + (E.fCliente ? `<button class="link small" id="limparCli">Mostrar todos na lista ✕</button>` : "");
-  if ($("verTodos")) $("verTodos").onclick = () => { E.verTodos = !E.verTodos; renderPainel(); };
-  if ($("limparCli")) $("limparCli").onclick = () => { E.fCliente = ""; renderPainel(); };
-
-  $("pessoas").innerHTML = C.pessoas.length ? `<span class="muted small">Quem mapeou:</span>` + C.pessoas.map(p =>
-    `<button class="chip ${E.fPessoa === p.nome ? "on" : ""}" data-p="${esc(p.nome)}">${avatar(p.nome)}<span><b>${esc(p.nome)}</b> · ${p.lotes} lote(s) · ${p.bobinas.size} bobina(s)</span></button>`).join("")
-    + (E.fPessoa ? `<button class="link small" data-p="">limpar filtro</button>` : "") : "";
-  $("pessoas").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { E.fPessoa = E.fPessoa === b.dataset.p ? "" : b.dataset.p; renderPainel(); });
+  const adef = C.bobinas.filter(b => b.unidade === A_DEFINIR && b.status !== "vazia");
+  const nPend = C.fora.length + adef.length + nDup + (E.dupSis ? 1 : 0);
   $("nPend").textContent = nPend || "";
+  document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x.dataset.a === E.aba));
+  $("abaResumo").classList.toggle("hidden", E.aba !== "resumo");
+  $("abaBobinas").classList.toggle("hidden", E.aba !== "bobinas");
+  $("abaPend").classList.toggle("hidden", E.aba !== "pend");
 
-  if (E.aba === "clientes") renderClientes(C); else renderPendencias(C, nDup);
-  renderSelbar();
+  if (E.aba === "resumo") renderResumo(C, bsG, foraG);
+  else if (E.aba === "bobinas") renderBobinas(bsG, foraG);
+  else renderPendencias(C, adef, nDup);
 }
 
-function renderSelbar() {
-  const bar = $("selbar");
-  [...E.sel].forEach(b => { if (!E.sistema.some(s => s.bobina === b)) E.sel.delete(b); });
-  const tem = E.sel.size && E.modo === "pc";
-  document.body.classList.toggle("comsel", !!tem);
-  if (!tem) { bar.classList.add("hidden"); return; }
-  bar.innerHTML = `<span><b>${E.sel.size}</b> ${window.innerWidth < 700 ? "selec." : "bobina(s) selecionada(s)"}</span>
-    <button class="pri" id="sbMover">${window.innerWidth < 700 ? "Mover…" : "Mover para cliente…"}</button><button id="sbLimpar">Cancelar</button>`;
-  bar.classList.remove("hidden");
-  $("sbMover").onclick = abrirMover;
-  $("sbLimpar").onclick = () => { E.sel.clear(); renderPainel(); };
+function renderResumo(C, bs, fora) {
+  if (!E.sistema.length) { $("abaResumo").innerHTML = `<div class="card vazio">Nenhuma bobina do sistema carregada ainda.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button></div>`; return; }
+  const r = somar(bs);
+  const excB = bs.filter(b => b.status === "exced").sort((a, b) => b.exced - a.exced);
+  const foraKg = fora.reduce((t, f) => t + f.achado, 0);
+  const variosG = new Set(bs.map(b => b.grupo)).size > 1;
+  const unids = new Map(); bs.forEach(b => { const k = (variosG ? b.grupo + " · " : "") + (b.unidade || b.grupo); if (!unids.has(k)) unids.set(k, []); unids.get(k).push(b); });
+  const pessoas = C.pessoas;
+  $("abaResumo").innerHTML = `
+    ${E.dupSis ? `<div class="aviso">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup">Corrigir agora</button></div>` : ""}
+    <div class="card hero">
+      <div class="hero-g">${rosca(r)}</div>
+      <div class="hero-t">
+        <div class="l">Saldo resolvido</div>
+        <div class="v">${t1(r.resolvido)} <span>de ${t1(r.saldo)}</span></div>
+        <div class="falta">Faltam <b>${t1(r.falta)}</b> para zerar</div>
+        <div class="leg">
+          <div><i style="background:var(--ok)"></i>Resolvido<b>${t1(r.resolvido)}</b><span>${r.n.ok} bobina(s) resolvida(s)</span></div>
+          <div><i style="background:var(--warn)"></i>Falta nas parciais<b>${t1(r.faltaParc)}</b><span>${r.n.parcial} bobina(s)</span></div>
+          <div><i style="background:var(--bad)"></i>Falta nas não achadas<b>${t1(r.faltaNao)}</b><span>${r.n.nao} bobina(s)</span></div>
+        </div>
+      </div>
+    </div>
+    ${(r.exced > 0 || foraKg > 0) ? `<div class="card exc-card" id="cardExc">
+      <div class="exc-h">⚠ Excedente: <b>${fmtT(r.exced + foraKg)}</b> achadas acima do saldo</div>
+      <div class="small muted" style="margin:2px 0 8px">Cada quilo acima do saldo precisa ser verificado.</div>
+      ${excB.slice(0, 5).map(b => `<div class="exc-l"><b class="mono">${esc(b.bobina)}</b><span class="muted">${esc(b.unidade || b.grupo)}</span>
+        <span>achado ${fmtT(b.achado)} · saldo ${fmtT(b.saldo)}</span><b class="exc-v">+${fmtT(b.exced)}</b></div>`).join("")}
+      ${excB.length > 5 ? `<div class="small muted">e mais ${excB.length - 5} bobina(s)…</div>` : ""}
+      ${foraKg ? `<div class="exc-l"><b>Fora do sistema</b><span class="muted">${fora.length} bobina(s) sem cadastro</span><span></span><b class="exc-v">+${fmtT(foraKg)}</b></div>` : ""}
+      <button class="link" id="verExc" style="margin-top:6px">Ver excedentes ›</button>
+    </div>` : `<div class="card ok-card">✓ Nenhum excedente: nada foi achado acima do saldo.</div>`}
+    <div class="card sec">
+      <h3>Por unidade</h3>
+      ${[...unids.entries()].sort((a, b) => (a[0].includes(A_DEFINIR)) - (b[0].includes(A_DEFINIR)) || a[0].localeCompare(b[0])).map(([u, lista]) => { const ru = somar(lista);
+        return `<div class="uni-r" data-uni="${esc(lista[0].unidade)}" data-grp="${esc(lista[0].grupo)}"><div class="uni-t"><b>${esc(u)}</b><span class="muted small">${t1(ru.resolvido)} de ${t1(ru.saldo)} · faltam ${t1(ru.falta)}</span><b class="pct">${Math.floor(ru.pct)}%</b></div>${barraEmp(ru)}</div>`; }).join("")}
+    </div>
+    ${pessoas.length ? `<div class="card sec"><h3>Quem mapeou</h3><div class="pessoas">${pessoas.map(p =>
+      `<span class="chip">${avatar(p.nome)}<span><b>${esc(p.nome)}</b> · ${fmtT(p.peso)} · ${p.lotes} lançamento(s)</span></span>`).join("")}</div></div>` : ""}`;
+  if ($("btnDup")) $("btnDup").onclick = corrigirDuplicadas;
+  if ($("verExc")) $("verExc").onclick = () => { E.aba = "bobinas"; E.fStatus = "exced"; renderPainel(); };
+  $("abaResumo").querySelectorAll("[data-uni]").forEach(el => el.onclick = () => { E.aba = "bobinas"; E.fUni = el.dataset.uni; if (!E.fGrupo) E.fGrupo = el.dataset.grp; E.fStatus = "faltando"; renderPainel(); });
+}
+
+const FILTROS = [["faltando", "Faltando"], ["nao", "Não achadas"], ["parcial", "Parciais"], ["ok", "Resolvidas"], ["exced", "Excedentes"], ["todas", "Todas"]];
+function renderBobinas(bs, fora) {
+  const todos = bs.concat(fora.map(f => f));
+  const unids = [...new Set(bs.map(b => b.unidade).filter(Boolean))].sort((a, b) => (a === A_DEFINIR) - (b === A_DEFINIR) || a.localeCompare(b));
+  if (E.fUni && !unids.includes(E.fUni)) E.fUni = "";
+  let lista = todos.filter(b => !E.fUni || b.unidade === E.fUni);
+  const cont = k => lista.filter(b => k === "todas" ? true : k === "faltando" ? (b.status === "nao" || b.status === "parcial") : b.status === k).length;
+  const fs = E.fStatus || "faltando";
+  $("bFiltros").innerHTML = FILTROS.map(([k, n]) => `<button data-s="${k}" class="${fs === k ? "on" : ""} ${k === "exced" && cont(k) ? "f-exc" : ""}">${n} <span>${cont(k)}</span></button>`).join("");
+  $("bUnis").innerHTML = unids.length > 1 ? [["", "Todas as unidades"]].concat(unids.map(u => [u, u])).map(([v, n]) => `<button data-u="${esc(v)}" class="${E.fUni === v ? "on" : ""}">${esc(n)}</button>`).join("") : "";
+  $("bFiltros").querySelectorAll("[data-s]").forEach(b => b.onclick = () => { E.fStatus = b.dataset.s; E.limite = 60; renderPainel(); });
+  $("bUnis").querySelectorAll("[data-u]").forEach(b => b.onclick = () => { E.fUni = b.dataset.u; E.limite = 60; renderPainel(); });
+
+  if (E.fBusca) lista = lista.filter(b => b.bobina.includes(E.fBusca) || String(b.inspecao || "").includes(E.fBusca));
+  else lista = lista.filter(b => fs === "todas" ? true : fs === "faltando" ? (b.status === "nao" || b.status === "parcial") : b.status === fs);
+  lista.sort(fs === "exced" ? (a, b) => b.exced - a.exced : (a, b) => b.falta - a.falta || b.exced - a.exced || a.bobina.localeCompare(b.bobina));
+  if (!E.sistema.length) { $("listaBob").innerHTML = `<div class="card vazio">Importe a planilha do sistema para ver as bobinas.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button></div>`; return; }
+  if (!lista.length) { $("listaBob").innerHTML = `<div class="card vazio">${E.fBusca ? "Nenhuma bobina com esse número." : "Nenhuma bobina nesse filtro."}</div>`; return; }
+  const lim = E.limite || 60;
+  $("listaBob").innerHTML = lista.slice(0, lim).map(cardBobina).join("") +
+    (lista.length > lim ? `<div style="text-align:center;margin:12px 0"><button id="maisBob">Mostrar mais (${lista.length - lim})</button></div>` : "");
+  if ($("maisBob")) $("maisBob").onclick = () => { E.limite = lim + 60; renderPainel(); };
+  ligarCards($("listaBob"));
+}
+
+function cardBobina(b) {
+  const k = "b:" + b.bobina, ab = E.abertos.has(k) || (E.fBusca && b.bobina === E.fBusca);
+  const pct = b.saldo ? Math.min(100, b.resolvido / b.saldo * 100) : 100;
+  const corB = {ok: "var(--ok)", parcial: "var(--warn)", nao: "var(--bad)", exced: "var(--exc)"}[b.status] || "var(--ink3)";
+  const onde = b.fora ? "fora do sistema" : [b.grupo, b.unidade].filter(Boolean).join(" · ");
+  const terc = b.status === "exced" ? `<span>Excedente <b class="exc-v">+${fmtT(b.exced)}</b></span>` : `<span>Falta <b style="color:${b.falta > LIM_RESOLVIDA ? corB : "var(--ok)"}">${fmtT(b.falta)}</b></span>`;
+  return `<div class="card bcard ${ab ? "aberto" : ""}" style="border-left:3px solid ${corB}">
+    <div class="bc-h" data-k="${esc(k)}">
+      <div class="bc-top"><b class="mono bc-n">${esc(b.bobina)}</b><span class="muted small">${esc(onde)}</span>
+        ${b.movido ? '<span class="badge b-info" title="Cliente alterado no app">movida</span>' : ""}${b.manual ? '<span class="badge b-info">manual</span>' : ""}
+        <span class="bc-st">${STATUS[b.status][0]}</span></div>
+      <div class="bc-nums"><span>Saldo <b>${fmtT(b.saldo)}</b></span><span>Achado <b>${fmtT(b.achado)}</b></span>${terc}<span class="muted">${b.lotes.length} lançamento(s)</span></div>
+      <div class="barra"><i style="width:${pct}%;background:${corB}"></i></div>
+    </div>
+    ${ab ? `<div class="bc-body">
+      ${b.lotes.length ? b.lotes.map(linhaLanc).join("") : `<div class="muted small" style="padding:8px 0">Nenhum lançamento ainda.</div>`}
+      <div class="bc-acoes">
+        <button class="pri" data-lanc="${esc(b.bobina)}">+ Lançamento</button>
+        ${b.fora ? `<button data-add="${esc(b.bobina)}">Cadastrar no sistema</button>` : `<button data-mover="${esc(b.bobina)}">Mover para outro cliente…</button>`}
+        <span class="muted small" style="margin-left:auto">${b.inspecao ? "Inspeção " + esc(b.inspecao) : ""}${b.produto ? " · " + esc(b.produto) : ""}</span>
+      </div></div>` : ""}
+  </div>`;
+}
+
+function linhaLanc(l) {
+  const o = lerObs(l.obs);
+  return `<div class="lanc">
+    <span class="badge b-mut lt-tipo">${esc(l.tipo)}</span>
+    <span class="lanc-d">${esc(dimTexto(l))}${l._dup ? ' <span class="badge b-warn" title="Mesma medida e peso de outro lançamento">possível duplicado</span>' : ""}</span>
+    <b class="lanc-p">${fmtT(num(l.peso_kg))}</b>
+    <span class="lanc-loc small">${o.loc ? "📍 " + esc(o.loc) : ""}${o.desc ? ` <span title="${esc(o.desc)}" style="cursor:help">💬</span>` : ""}</span>
+    <span class="lanc-q small muted">${avatar(l.mapeado_por)} ${esc(dataHora(l.criado_em))}</span>
+    <span class="acoes">${(l.foto_id || l._local) ? `<button data-foto="${esc(l.id)}" title="Ver foto">📷</button>` : ""}<button data-edit="${esc(l.id)}" title="Editar">✏️</button><button data-del="${esc(l.id)}" title="Excluir">🗑</button></span>
+  </div>`;
+}
+
+function ligarCards(raiz) {
+  raiz.querySelectorAll(".bc-h[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
+  raiz.querySelectorAll("[data-foto]").forEach(b => b.onclick = e => { e.stopPropagation(); abrirFoto(b.dataset.foto); });
+  raiz.querySelectorAll("[data-edit]").forEach(b => b.onclick = e => { e.stopPropagation(); editarLote(b.dataset.edit); });
+  raiz.querySelectorAll("[data-del]").forEach(b => b.onclick = e => { e.stopPropagation(); excluirLote(b.dataset.del); });
+  raiz.querySelectorAll("[data-lanc]").forEach(b => b.onclick = () => novoLancamento(b.dataset.lanc));
+  raiz.querySelectorAll("[data-mover]").forEach(b => b.onclick = () => { E.sel = new Set([b.dataset.mover]); abrirMover(); });
+  raiz.querySelectorAll("[data-add]").forEach(b => b.onclick = () => adicionarBobina(b.dataset.add, cliPadrao()));
+}
+function ligarAcoesLotes(raiz) { ligarCards(raiz); }
+function renderSelbar() { $("selbar").classList.add("hidden"); document.body.classList.remove("comsel"); }
+
+function renderPendencias(C, adef, nDup) {
+  const dups = C.lotes.filter(l => l._dup);
+  $("abaPend").innerHTML = `
+    ${E.dupSis ? `<div class="aviso">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup2">Corrigir agora</button></div>` : ""}
+    <div class="sec"><h3>Lançamentos em bobina fora do sistema <span class="badge b-bad">${C.fora.length}</span></h3>
+      <p class="small muted">A bobina não está na planilha do sistema. Corrija o número no ✏️ do lançamento, ou cadastre a bobina.</p>
+      ${C.fora.length ? C.fora.map(cardBobina).join("") : '<div class="muted small">Nenhum.</div>'}</div>
+    <div class="sec"><h3>Unidade a definir <span class="badge b-warn">${adef.length}</span></h3>
+      <p class="small muted">Bobinas que não vieram no arquivo do sistema com unidade. Confira e use "Mover para outro cliente…".</p>
+      ${adef.length ? adef.map(cardBobina).join("") : '<div class="muted small">Nenhuma.</div>'}</div>
+    <div class="sec"><h3>Possíveis lançamentos duplicados <span class="badge b-warn">${nDup}</span></h3>
+      <p class="small muted">Mesma bobina, medida e peso. Pode ser normal (pallets iguais). Confira pela foto.</p>
+      ${dups.length ? `<div class="card" style="padding:6px 12px">${dups.map(l => `<div class="small muted" style="margin-top:6px">Bobina <b class="mono">${esc(l.bobina)}</b></div>` + linhaLanc(l)).join("")}</div>` : '<div class="muted small">Nenhum.</div>'}</div>`;
+  if ($("btnDup2")) $("btnDup2").onclick = corrigirDuplicadas;
+  ligarCards($("abaPend"));
 }
 
 function abrirMover() {
-  const clis = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort();
-  modal(`<div class="topo"><h3>Mover ${E.sel.size} bobina(s) para…</h3><button onclick="fecharModal()">✕</button></div>
+  modal(`<div class="topo"><h3>Mover ${E.sel.size === 1 ? "a bobina " + esc([...E.sel][0]) : E.sel.size + " bobina(s)"} para…</h3><button onclick="fecharModal()">✕</button></div>
     <div class="form">
       <div class="campo"><label>Cliente (escolha um existente ou digite um nome novo)</label>
         <div class="chips" id="mvChips"></div>
         <input id="mvCli" placeholder="ou digite um cliente novo" autocomplete="off" style="margin-top:6px"></div>
-      <p class="small muted" style="margin:0">Os lotes já mapeados acompanham as bobinas. Nas próximas importações, essas bobinas continuam nesse cliente.</p>
+      <p class="small muted" style="margin:0">Os lançamentos acompanham a bobina. Nas próximas importações, ela continua nesse cliente.</p>
       <div class="err" id="mvErr"></div><button class="pri" id="mvOk">Mover</button></div>`);
   chipsCliente("mvChips", "mvCli");
   $("mvOk").onclick = async () => {
     const novo = normCli($("mvCli").value);
-    if (!$("mvCli").value.trim()) return $("mvErr").textContent = "Digite o nome do cliente.";
+    if (!$("mvCli").value.trim()) return $("mvErr").textContent = "Escolha ou digite o cliente.";
     $("mvOk").disabled = true; $("mvOk").textContent = "Movendo…";
     try {
       await moverNoSistema(new Set(E.sel), novo);
-      const n = E.sel.size; E.sel.clear(); E.fCliente = ""; E.abertos.add("c:" + novo); LS.set("abertos", [...E.abertos]);
-      fecharModal(); await sincronizar(false); toast(`${n} bobina(s) movida(s) para ${novo}`);
+      const n = E.sel.size; E.sel.clear();
+      fecharModal(); await sincronizar(false); toast(`${n} bobina(s) movida(s) para ${rotuloCli(novo)}`);
     } catch (e) { $("mvErr").textContent = e.message; $("mvOk").disabled = false; $("mvOk").textContent = "Mover"; }
   };
 }
 
-function filtrarLotes(ls) { return E.fPessoa ? ls.filter(l => l.mapeado_por === E.fPessoa) : ls; }
-
-function renderClientes(C) {
-  let bs = C.bobinas;
-  if (E.fBusca) bs = bs.filter(b => b.bobina.includes(E.fBusca) || String(b.inspecao).includes(E.fBusca));
-  if (E.fStatus === "encontradas") bs = bs.filter(b => b.lotes.length);
-  if (E.fStatus === "nao") bs = bs.filter(b => b.status === "falta");
-  if (E.fPessoa) bs = bs.filter(b => filtrarLotes(b.lotes).length);
-  if (E.fCliente) bs = bs.filter(b => b.grupo === E.fCliente);
-  bs = bs.filter(b => b.status !== "vazia"); // sem saldo e sem lote: não interessa ao mapeamento
-
-  if (!E.sistema.length) {
-    $("listaClientes").innerHTML = `<div class="card vazio">Nenhuma bobina do sistema carregada ainda.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button>
-      <button onclick="adicionarBobina('', '')">Adicionar bobina manualmente</button></div>`;
-    return;
-  }
-  const grupos = new Map();
-  bs.forEach(b => {
-    if (!grupos.has(b.grupo)) grupos.set(b.grupo, new Map());
-    const us = grupos.get(b.grupo); if (!us.has(b.cliente)) us.set(b.cliente, []); us.get(b.cliente).push(b);
-  });
-  if (!grupos.size) { $("listaClientes").innerHTML = `<div class="card vazio">Nada encontrado com esses filtros.</div>`; return; }
-
-  const forcarAberto = !!(E.fBusca || E.fPessoa);
-  const ORD = {falta: 0, zero: 1, ok: 2, vazia: 3};
-  const resumo = lista => {
-    const comSaldo = lista.filter(b => b.saldo > 0), ach = comSaldo.filter(b => b.lotes.length).length;
-    return {ach, tot: comSaldo.length, nl: lista.reduce((t, b) => t + filtrarLotes(b.lotes).length, 0),
-      peso: lista.reduce((t, b) => t + filtrarLotes(b.lotes).reduce((u, l) => u + num(l.peso_kg), 0), 0),
-      p: comSaldo.length ? Math.round(ach / comSaldo.length * 100) : 0};
+// + Lançamento pelo painel (foto opcional)
+function novoLancamento(bob) {
+  const s = E.sistema.find(x => x.bobina === bob);
+  let tipo = LS.get("tipo", "SLITER"), foto = null;
+  modal(`<div class="topo"><h3>Novo lançamento · bobina ${esc(bob)}</h3><button onclick="fecharModal()">✕</button></div>
+    <p class="small muted" style="margin:-6px 0 12px">${s ? esc(rotuloCli(s.cliente)) + " · saldo " + fmtT(num(s.saldo_kg)) : "Bobina fora do sistema"}</p>
+    <div class="form">
+      <div class="seg seg3" id="nlTipo">${["SLITER", "BLK", "TRAP"].map(t => `<button type="button" data-t="${t}">${t}</button>`).join("")}</div>
+      <div class="campo"><label>Dimensional <span class="muted tiny">(espessura sem vírgula: 2 = 2,0 · 15 = 1,5 · 125 = 1,25)</span></label>
+        <div class="dims" id="nlDims"><input id="nlEsp" inputmode="numeric" placeholder="Esp."><input id="nlLar" inputmode="decimal" placeholder="Largura">
+          <input id="nlMed" inputmode="decimal" placeholder="Medida 2"><input id="nlCom" inputmode="decimal" placeholder="Compr."></div>
+        <div class="ajuda" id="nlDimTxt"></div></div>
+      <div class="campo"><label>Peso (kg)</label><input id="nlPeso" inputmode="numeric" placeholder="1805"><div class="ajuda" id="nlPesoTxt"></div></div>
+      <div class="campo"><label>Localização <span class="muted tiny">(opcional)</span></label><input id="nlLoc" value="${esc(LS.get("ultLoc", ""))}"></div>
+      <div class="campo"><label>Descrição <span class="muted tiny">(opcional)</span></label><input id="nlDesc"></div>
+      <div class="campo"><label>Foto <span class="muted tiny">(opcional no PC)</span></label><input type="file" id="nlFoto" accept="image/*"></div>
+      <div class="err" id="nlErr"></div><button class="pri" id="nlOk">Salvar lançamento</button></div>`);
+  const vis = () => {
+    $("nlTipo").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === tipo));
+    $("nlMed").classList.toggle("hidden", tipo !== "TRAP"); $("nlCom").classList.toggle("hidden", tipo === "SLITER");
+    $("nlDims").className = "dims" + (tipo === "BLK" ? " blk" : tipo === "TRAP" ? " trap" : "");
+    $("nlLar").placeholder = tipo === "TRAP" ? "Medida 1" : "Largura";
+    const md = medidasDe(tipo, $("nlEsp").value, $("nlLar").value, $("nlMed").value, $("nlCom").value);
+    $("nlDimTxt").textContent = [md.espessura, md.largura || medFmt($("nlLar").value), tipo !== "SLITER" ? md.comprimento : ""].filter(Boolean).join(" × ");
+    const p = parseInt(soDig($("nlPeso").value), 10); $("nlPesoTxt").textContent = p ? "= " + fmtT(p) : "";
   };
-  const tabela = (cli, lista) => {
-    lista.sort((a, b) => ORD[a.status] - ORD[b.status] || a.bobina.localeCompare(b.bobina));
-    return `<div class="tbl-wrap"><table>
-      <thead><tr><th style="width:28px"><input type="checkbox" class="ck" data-selcli="${esc(cli)}" title="Selecionar todas" ${lista.length && lista.every(b => E.sel.has(b.bobina)) ? "checked" : ""}></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
-      <tbody>${lista.map(b => linhaBobina(b)).join("")}</tbody></table></div>`;
+  $("nlTipo").querySelectorAll("button").forEach(b => b.onclick = () => { tipo = b.dataset.t; vis(); });
+  ["nlEsp", "nlLar", "nlMed", "nlCom", "nlPeso"].forEach(id => $(id).oninput = () => { vis(); $("nlErr").textContent = ""; });
+  $("nlFoto").onchange = async e => { const f = e.target.files[0]; foto = f ? await comprimir(f).catch(() => null) : null; };
+  vis(); setTimeout(() => $("nlEsp") && $("nlEsp").focus(), 50);
+  $("nlOk").onclick = async () => {
+    const md = medidasDe(tipo, $("nlEsp").value, $("nlLar").value, $("nlMed").value, $("nlCom").value), peso = soDig($("nlPeso").value);
+    if (!md.ok) return $("nlErr").textContent = "Preencha o dimensional completo.";
+    if (!peso) return $("nlErr").textContent = "Digite o peso em kg.";
+    const lote = {id: uid(), criado_em: agora(), mapeado_por: E.nome, bobina: bob, tipo, espessura: md.espessura, largura: md.largura,
+      comprimento: md.comprimento, peso_kg: peso, foto: foto || "", obs: montarObs($("nlLoc").value.trim(), $("nlDesc").value.trim())};
+    LS.set("ultLoc", $("nlLoc").value.trim()); LS.set("tipo", tipo);
+    await Fila.add(lote); E.fila.push(lote);
+    E.abertos.add("b:" + bob); fecharModal(); toast(`Lançamento salvo na bobina ${bob}`);
+    processarFila(); renderSync();
   };
-  const ordUn = ([a], [b]) => (splitCli(a).unidade === A_DEFINIR) - (splitCli(b).unidade === A_DEFINIR) || a.localeCompare(b);
-
-  $("listaClientes").innerHTML = [...grupos.entries()].sort((a, b) => resumo([...b[1].values()].flat()).peso - resumo([...a[1].values()].flat()).peso || a[0].localeCompare(b[0])).map(([g, us]) => {
-    const todas = [...us.values()].flat(), r = resumo(todas);
-    const kG = "g:" + g, aberto = forcarAberto || E.abertos.has(kG);
-    const unidades = [...us.entries()].sort(ordUn);
-    const umaSo = unidades.length === 1 && !splitCli(unidades[0][0]).unidade;
-    return `<div class="card cli ${aberto ? "aberto" : ""}">
-      <div class="cli-h" data-k="${esc(kG)}"><span class="seta">▶</span><h3>${esc(g)}</h3>
-        ${umaSo ? `<button class="add" data-addcli="${esc(unidades[0][0])}" title="Adicionar uma bobina">+ Bobina</button>` : ""}
-        <span class="small muted">${fmtT(r.peso)} · ${r.ach}/${r.tot} bobinas · ${r.nl} lote(s)</span>
-        <span style="width:120px" class="hide-sm"><span class="barra" style="margin:0"><i style="width:${r.p}%"></i></span></span>
-        <b class="small">${r.p}%</b></div>
-      ${!aberto ? "" : umaSo ? tabela(unidades[0][0], unidades[0][1]) : unidades.map(([cli, lista]) => {
-        const u = splitCli(cli).unidade || "(sem unidade)", ru = resumo(lista), kU = "u:" + cli, ab = forcarAberto || E.abertos.has(kU);
-        const def = u === A_DEFINIR;
-        return `<div class="uni ${ab ? "aberto" : ""}">
-          <div class="uni-h" data-k="${esc(kU)}"><span class="seta">▶</span><b>${esc(u)}</b>${def ? ' <span class="badge b-warn">verificar</span>' : ""}
-            <span class="small muted" style="flex:1">${fmtT(ru.peso)} · ${ru.ach}/${ru.tot} bobinas · ${ru.nl} lote(s)</span>
-            <button class="add" data-addcli="${esc(cli)}" title="Adicionar bobina nesta unidade">+ Bobina</button></div>
-          ${ab ? tabela(cli, lista) : ""}</div>`;
-      }).join("")}
-    </div>`;
-  }).join("");
-
-  $("listaClientes").querySelectorAll("[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
-  $("listaClientes").querySelectorAll("[data-addcli]").forEach(b => b.onclick = e => { e.stopPropagation(); adicionarBobina("", b.dataset.addcli); });
-  ligarAcoesLotes($("listaClientes"));
 }
 
-function linhaBobina(b) {
-  const kB = "b:" + b.bobina, ls = filtrarLotes(b.lotes);
-  const aberto = E.abertos.has(kB) || (E.fBusca && b.bobina === E.fBusca);
-  const quem = [...new Set(ls.map(l => l.mapeado_por))];
-  return `<tr class="bob ${aberto ? "aberto" : ""}" data-k="${esc(kB)}">
-    <td style="width:28px"><input type="checkbox" class="ck" data-sel="${esc(b.bobina)}" ${E.sel.has(b.bobina) ? "checked" : ""}></td>
-    <td style="width:22px"><span class="seta">${ls.length ? "▶" : ""}</span></td>
-    <td class="mono">${esc(b.bobina)}${b.manual ? ' <span class="badge b-info">manual</span>' : ""}${b.movido ? ' <span class="badge b-info" title="Cliente alterado no app">movida</span>' : ""}</td>
-    <td class="hide-sm muted">${esc(b.inspecao || "—")}</td>
-    <td class="num">${fmtT(b.saldo)}</td>
-    <td class="num">${ls.length || "—"}</td>
-    <td class="num">${ls.length ? fmtT(ls.reduce((t, l) => t + num(l.peso_kg), 0)) : "—"}</td>
-    <td title="${esc(STATUS[b.status][1])}">${STATUS[b.status][0]}</td>
-    <td class="hide-sm">${quem.map(avatar).join(" ")}</td></tr>
-    ${aberto && ls.length ? `<tr class="lotes-row"><td colspan="9">${tabelaLotes(ls)}</td></tr>` : ""}`;
-}
-
-function tabelaLotes(ls, mostrarBobina = false) {
-  return `<table class="lt"><thead><tr><th>Lote</th><th>Tipo</th><th>Dimensional</th><th class="num">Peso</th><th class="hide-sm">Local</th><th>Mapeado por</th><th class="hide-sm">Quando</th><th></th></tr></thead><tbody>
-    ${ls.map(l => `<tr>
-      <td class="mono">${esc(l.bobina)}.${l._seq}${l._dup ? ' <span class="badge b-warn" title="Mesma bobina, dimensional e peso de outro lote">possível duplicado</span>' : ""}</td>
-      <td>${esc(l.tipo)}</td><td>${esc(dimTexto(l))}</td><td class="num">${fmtT(num(l.peso_kg))}</td>
-      <td class="hide-sm small">${(o => `${esc(o.loc || "—")}${o.desc ? ` <span title="${esc(o.desc)}" style="cursor:help">💬</span>` : ""}`)(lerObs(l.obs))}</td>
-      <td>${avatar(l.mapeado_por)} <span class="small">${esc(l.mapeado_por)}</span></td>
-      <td class="hide-sm small muted">${esc(dataHora(l.criado_em))}</td>
-      <td class="acoes">
-        ${(l.foto_id || l._local) ? `<button data-foto="${esc(l.id)}">📷 Foto</button>` : '<span class="muted tiny">sem foto</span>'}
-        <button data-edit="${esc(l.id)}" title="Editar">✏️</button>
-        <button data-del="${esc(l.id)}" title="Excluir">🗑</button>
-      </td></tr>`).join("")}
-  </tbody></table>`;
-}
-
-function ligarAcoesLotes(raiz) {
-  raiz.querySelectorAll("[data-sel]").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? E.sel.add(c.dataset.sel) : E.sel.delete(c.dataset.sel); renderPainel(); }; });
-  raiz.querySelectorAll("[data-selcli]").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => {
-    const bs = E.sistema.filter(x => normCli(x.cliente) === c.dataset.selcli).map(x => x.bobina);
-    bs.forEach(b => c.checked ? E.sel.add(b) : E.sel.delete(b)); renderPainel(); }; });
-  raiz.querySelectorAll("tr.bob[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
-  raiz.querySelectorAll("[data-foto]").forEach(b => b.onclick = e => { e.stopPropagation(); abrirFoto(b.dataset.foto); });
-  raiz.querySelectorAll("[data-edit]").forEach(b => b.onclick = e => { e.stopPropagation(); editarLote(b.dataset.edit); });
-  raiz.querySelectorAll("[data-del]").forEach(b => b.onclick = e => { e.stopPropagation(); excluirLote(b.dataset.del); });
-}
-
-function renderPendencias(C, nDup) {
-  const zero = C.bobinas.filter(b => b.status === "zero");
-  const falta = C.bobinas.filter(b => b.status === "falta");
-  const dups = C.lotes.filter(l => l._dup);
-  const adef = C.bobinas.filter(b => b.unidade === A_DEFINIR);
-
-  $("abaPend").innerHTML = (adef.length ? `
-    <div class="sec card">
-      <h3>Unidade a definir <span class="badge b-warn">${adef.length}</span></h3>
-      <p class="small muted">Bobinas que estavam num cliente sem unidade e não vieram no arquivo do sistema. Confira no sistema, marque as caixinhas e use "Mover…" para a unidade certa.</p>
-      <div class="tbl-wrap"><table><thead><tr><th></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
-      <tbody>${adef.map(b => linhaBobina(b)).join("")}</tbody></table></div>
-    </div>` : "") + `
-    <div class="sec card">
-      <h3>Lotes com bobina fora do sistema <span class="badge b-bad">${C.fora.length}</span></h3>
-      <p class="small muted">Existem no físico, mas a bobina não está na planilha do sistema. Corrija o número se foi erro de digitação, ou adicione a bobina manualmente.</p>
-      ${C.fora.length ? C.fora.map(f => `<div style="margin-bottom:12px">
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">Bobina ${esc(f.bobina)}</b>
-          <button data-add="${esc(f.bobina)}" data-cli="${esc(cliPadrao())}">+ Adicionar ao sistema</button></div>
-        ${tabelaLotes(filtrarLotes(f.lotes))}</div>`).join("") : '<div class="muted small">Nenhum. 👍</div>'}
-    </div>
-    <div class="sec card">
-      <h3>Achadas no físico, mas com saldo zerado no sistema <span class="badge b-warn">${zero.length}</span></h3>
-      <p class="small muted">A bobina existe na planilha do sistema, mas lá ela está com saldo 0. Vale conferir no sistema.</p>
-      ${zero.length ? `<div class="tbl-wrap"><table><thead><tr><th></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
-        <tbody>${zero.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : '<div class="muted small">Nenhuma.</div>'}
-    </div>
-    <div class="sec card">
-      <h3>Possíveis duplicados <span class="badge b-warn">${nDup}</span></h3>
-      <p class="small muted">Mesma bobina, dimensional e peso. Pode ser normal (fardos iguais). Confira pela foto e exclua só se for repetido.</p>
-      ${dups.length ? tabelaLotes(filtrarLotes(dups)) : '<div class="muted small">Nenhum.</div>'}
-    </div>
-    <div class="sec card">
-      <h3>Com saldo no sistema e nenhum lote achado <span class="badge b-bad">${falta.length}</span></h3>
-      ${falta.length ? `<div class="tbl-wrap"><table><thead><tr><th>Bobina</th><th>Cliente</th><th class="hide-sm">Inspeção</th><th class="num">Saldo</th><th class="hide-sm">Produto</th></tr></thead><tbody>
-        ${falta.map(b => `<tr><td class="mono">${esc(b.bobina)}</td><td class="small">${esc(b.cliente)}</td><td class="hide-sm muted">${esc(b.inspecao || "—")}</td><td class="num">${fmtT(b.saldo)}</td><td class="hide-sm small muted">${esc(b.produto)}</td></tr>`).join("")}
-      </tbody></table></div>` : '<div class="muted small">Nenhuma. Tudo encontrado! 🎉</div>'}
-    </div>`;
-  ligarAcoesLotes($("abaPend"));
-  $("abaPend").querySelectorAll("[data-add]").forEach(b => b.onclick = () => adicionarBobina(b.dataset.add, b.dataset.cli));
-}
+document.querySelectorAll("#abas button").forEach(b => b.onclick = () => { E.aba = b.dataset.a; renderPainel(); window.scrollTo(0, 0); });
+$("bBusca").addEventListener("input", e => { E.fBusca = soDig(e.target.value); renderPainel(); });
+$("btnExcel").onclick = () => exportar();
 
 // ---------------------------------------------------------------------
 //  Ações do painel
@@ -1148,9 +1225,9 @@ function editarLote(id) {
   modal(`<div class="topo"><h3>Editar lote ${esc(l.bobina)}</h3><button onclick="fecharModal()">✕</button></div>
     <div class="form">
       <div class="campo"><label>Bobina</label><input id="xBob" inputmode="numeric" value="${esc(l.bobina)}"></div>
-      <div class="campo"><label>Tipo</label><select id="xTipo"><option ${l.tipo === "SLITER" ? "selected" : ""}>SLITER</option><option ${l.tipo === "BLK" ? "selected" : ""}>BLK</option></select></div>
+      <div class="campo"><label>Tipo</label><select id="xTipo">${["SLITER", "BLK", "TRAP"].map(t => `<option ${l.tipo === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
       <div class="dims blk"><div class="campo"><label>Espessura</label><input id="xEsp" value="${esc(l.espessura)}"></div>
-        <div class="campo"><label>Largura</label><input id="xLar" value="${esc(l.largura)}"></div>
+        <div class="campo"><label>Largura${l.tipo === "TRAP" ? " (as duas medidas)" : ""}</label><input id="xLar" value="${esc(l.largura)}"></div>
         <div class="campo"><label>Comprimento</label><input id="xCom" value="${esc(l.comprimento)}"></div></div>
       <div class="campo"><label>Peso (kg)</label><input id="xPeso" inputmode="numeric" value="${esc(l.peso_kg)}"></div>
       <div class="campo"><label>Localização</label><input id="xLoc" value="${esc(lerObs(l.obs).loc)}"></div>
@@ -1158,8 +1235,8 @@ function editarLote(id) {
       <div class="err" id="xErr"></div>
       <button class="pri" id="xSalvar">Salvar alterações</button></div>`);
   $("xSalvar").onclick = async () => {
-    const campos = {bobina: soDig($("xBob").value), tipo: $("xTipo").value, espessura: $("xEsp").value.trim(),
-      largura: $("xLar").value.trim(), comprimento: $("xTipo").value === "BLK" ? $("xCom").value.trim() : "",
+    const campos = {bobina: soDig($("xBob").value), tipo: $("xTipo").value, espessura: /,/.test($("xEsp").value) ? $("xEsp").value.trim() : espDe($("xEsp").value),
+      largura: $("xLar").value.trim(), comprimento: $("xTipo").value !== "SLITER" ? $("xCom").value.trim() : "",
       peso_kg: soDig($("xPeso").value), obs: montarObs($("xLoc").value.trim(), $("xDesc").value.trim())};
     if (!campos.bobina || !campos.peso_kg) return $("xErr").textContent = "Bobina e peso são obrigatórios.";
     $("xSalvar").disabled = true;
@@ -1340,8 +1417,10 @@ async function lerPlanilha(e) {
 function exportar() {
   const C = calcular();
   const t3 = kg => Math.round(kg) / 1000;
-  const bob = C.bobinas.map(b => ({"Grupo": b.grupo, "Unidade": b.unidade, "Cliente (sistema)": b.cliente, "Bobina": b.bobina, "Inspeção": b.inspecao, "Saldo sistema (t)": t3(b.saldo),
-    "Lotes achados": b.lotes.length, "Peso mapeado (t)": t3(b.peso), "Status": STATUS[b.status][1], "Origem": b.manual ? "manual" : "sistema",
+  const bob = C.bobinas.filter(b => b.status !== "vazia").concat(C.fora).sort((a, b) => b.falta - a.falta || b.exced - a.exced).map(b => ({
+    "Grupo": b.fora ? "(fora do sistema)" : b.grupo, "Unidade": b.unidade, "Bobina": b.bobina, "Inspeção": b.inspecao,
+    "Saldo sistema (t)": t3(b.saldo), "Achado (t)": t3(b.achado), "Resolvido (t)": t3(b.resolvido), "Falta achar (t)": t3(b.falta), "Excedente (t)": t3(b.exced),
+    "Status": STATUS[b.status][1], "Lançamentos": b.lotes.length, "Origem": b.fora ? "fora do sistema" : b.manual ? "manual" : "sistema",
     "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
   const lot = C.lotes.map(l => { const s = C.sis.get(l.bobina);
     const gu = s ? splitCli(s.cliente) : {grupo: "(fora do sistema)", unidade: ""};
@@ -1354,8 +1433,8 @@ function exportar() {
   const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
   const wb = XLSX.utils.book_new();
   const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
+  add(bob, "Saldo por bobina", [16, 12, 10, 11, 15, 11, 13, 14, 13, 30, 12, 15, 24]);
   add(lot, "Lotes mapeados", [11, 10, 12, 12, 30, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
-  add(bob, "Bobinas x sistema", [12, 12, 34, 10, 11, 16, 13, 16, 34, 9, 24]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
   XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
