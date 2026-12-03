@@ -342,9 +342,37 @@ const ehManual = s => s.origem === "manual" || String(s.produto || "").includes(
 const linhaSis = (s, cli, movido) => [s.bobina, s.inspecao || "", normCli(cli), String(s.saldo_kg || "0"),
   prodLimpo(s.produto) + (ehManual(s) ? MK_MAN : "") + (movido ? MK_MOV : "")];
 
+// Remove bobinas repetidas na lista do sistema (fica a melhor linha de cada número).
+function dedupSistema(lista) {
+  const pont = s => { const g = splitCli(s.cliente); return (g.unidade && g.unidade !== A_DEFINIR ? 4 : 0) + (s.origem !== "manual" ? 2 : 0) + (s.inspecao ? 1 : 0); };
+  const m = new Map(); let extras = 0;
+  for (const s of lista) {
+    const a = m.get(s.bobina);
+    if (!a) { m.set(s.bobina, Object.assign({}, s)); continue; }
+    extras++;
+    const [boa, outra] = pont(s) > pont(a) ? [Object.assign({}, s), a] : [a, s];
+    if (!boa.inspecao && outra.inspecao) boa.inspecao = outra.inspecao;
+    if (!num(boa.saldo_kg) && num(outra.saldo_kg)) boa.saldo_kg = outra.saldo_kg;
+    m.set(s.bobina, boa);
+  }
+  return {lista: [...m.values()], extras};
+}
+function carregarSistema(lista) { const r = dedupSistema(lista); E.sistema = r.lista; E.dupSis = r.extras; }
+
+async function corrigirDuplicadas() {
+  if (!confirm("Juntar as bobinas repetidas em uma só?\n\nOs lotes não são afetados.")) return;
+  try {
+    const d = await api("dados"); const r = dedupSistema(d.sistema);
+    const linhas = r.lista.map(x => [x.bobina, x.inspecao || "", normCli(x.cliente), String(x.saldo_kg || "0"),
+      prodLimpo(x.produto) + (ehManual(x) ? MK_MAN : "") + (ehMovido(x) ? MK_MOV : "")]);
+    await api("importarSistema", {linhas});
+    await sincronizar(false); toast(`${r.extras} repetição(ões) corrigida(s)`);
+  } catch (e) { toast(e.message); }
+}
+
 // Muda o cliente de bobinas já cadastradas. Busca a lista mais recente antes, para não desfazer mudanças de outra pessoa.
 async function moverNoSistema(bobs, novo) {
-  const d = await api("dados"); E.sistema = d.sistema;
+  const d = await api("dados"); carregarSistema(d.sistema);
   novo = normCli(novo);
   const linhas = E.sistema.filter(s => s.origem !== "manual" || bobs.has(s.bobina))
     .map(s => bobs.has(s.bobina) ? linhaSis(s, novo, true) : linhaSis(s, s.cliente, ehMovido(s)));
@@ -504,6 +532,9 @@ async function processarFila() {
       const l = E.fila[0];
       try {
         if (l._novoCliente && !E.sistema.some(s => s.bobina === l.bobina)) {
+          carregarSistema((await api("dados")).sistema);
+        }
+        if (l._novoCliente && !E.sistema.some(s => s.bobina === l.bobina)) {
           await api("adicionarBobina", {bobina: {bobina: l.bobina, cliente: l._novoCliente, inspecao: "", saldo_kg: "0", produto: ""}});
           E.sistema.push({bobina: l.bobina, inspecao: "", cliente: l._novoCliente, saldo_kg: "0", produto: "", origem: "manual"});
         }
@@ -536,7 +567,7 @@ async function sincronizar(silencioso = true) {
   try {
     const d = await api("dados");
     const locais = new Map(E.lotes.filter(l => l._local).map(l => [l.id, l._local]));
-    E.sistema = d.sistema;
+    carregarSistema(d.sistema);
     E.lotes = d.lotes.map(l => locais.has(l.id) ? Object.assign(l, {_local: locais.get(l.id)}) : l);
     LS.set("sistema", E.sistema);
     LS.set("lotes", E.lotes.map(l => { const c = Object.assign({}, l); delete c._local; return c; }));
@@ -861,12 +892,13 @@ function renderPainel() {
   const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup + C.bobinas.filter(b => b.unidade === A_DEFINIR).length;
 
   const pessoaPeso = ls => filtrarLotes(ls).reduce((t, l) => t + num(l.peso_kg), 0);
-  $("resumo").innerHTML = `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
+  $("resumo").innerHTML = (E.dupSis ? `<span style="flex-basis:100%;color:var(--warn)">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup" style="color:var(--warn);text-decoration:underline">Corrigir agora</button></span>` : "") + `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
     <span><b>${C.lotes.length}</b> lotes</span><span><b>${fmtT(pesoMap)}</b> mapeadas no total</span>
     <span><b>${C.pessoas.length}</b> pessoa(s)</span>
     ${nPend ? `<span class="pend" id="irPend"><b>${nPend}</b> pendência(s) ›</span>` : '<span style="color:var(--ok)">sem pendências ✓</span>'}
     <button class="pri" id="btnExcel" style="margin-left:auto;padding:6px 12px;font-size:13px">⬇ Baixar Excel</button>`;
   $("btnExcel").onclick = exportar;
+  if ($("btnDup")) $("btnDup").onclick = corrigirDuplicadas;
   if ($("irPend")) $("irPend").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
 
   const porCli = new Map();
@@ -1163,7 +1195,10 @@ function adicionarBobina(bob, cli) {
     if (E.sistema.some(s => s.bobina === b.bobina)) return $("aErr").textContent = `A bobina ${b.bobina} já está no sistema.`;
     if (!$("aCli").value.trim()) return $("aErr").textContent = "Informe o cliente.";
     $("aOk").disabled = true;
-    try { await api("adicionarBobina", {bobina: b}); fecharModal(); await sincronizar(false); toast(`Bobina ${b.bobina} adicionada`); }
+    try {
+      carregarSistema((await api("dados")).sistema);
+      if (E.sistema.some(s => s.bobina === b.bobina)) { $("aOk").disabled = false; render(); return $("aErr").textContent = `A bobina ${b.bobina} já está no sistema (${rotuloCli(E.sistema.find(s => s.bobina === b.bobina).cliente)}).`; }
+      await api("adicionarBobina", {bobina: b}); fecharModal(); await sincronizar(false); toast(`Bobina ${b.bobina} adicionada`); }
     catch (e) { $("aErr").textContent = e.message; $("aOk").disabled = false; }
   };
 }
@@ -1253,7 +1288,7 @@ async function lerPlanilha(e) {
       dados = dados.filter(d => !baixas.has(d.bobina));
       $("iOk").disabled = true; $("iOk").textContent = "Importando…";
       try {
-        const fresco = await api("dados"); E.sistema = fresco.sistema;
+        const fresco = await api("dados"); carregarSistema(fresco.sistema);
         const atualS = new Map(E.sistema.map(x => [x.bobina, x]));
         const vistos = new Set();
         // Grupos com unidade presentes no arquivo (ex.: PROMA). Clientes antigos sem unidade desse grupo
