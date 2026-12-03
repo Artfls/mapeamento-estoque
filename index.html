@@ -102,6 +102,18 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .kpi .s{font-size:12px;color:var(--ink3)}
 .barra{height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:6px}
 .barra i{display:block;height:100%;background:var(--verde)}
+.resumo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);padding:9px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:12px;align-items:center}
+.resumo b{color:var(--ink)}
+.resumo .pend{color:var(--warn);cursor:pointer}.resumo .pend b{color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:8px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:11px 13px;cursor:pointer;text-align:left;display:block;width:100%}
+.tile:hover{border-color:var(--line2)}
+.tile.on{border-color:var(--verde);box-shadow:0 0 0 1px var(--verde) inset}
+.tile .n{font-size:11px;color:var(--ink2);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .p{font-size:24px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--ink3)}
+.tile.fora .p{color:var(--warn)}
+.tiles-mais{display:flex;justify-content:center;gap:12px;margin-bottom:14px}
 .pessoas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
 .chip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:5px 12px 5px 5px;display:flex;align-items:center;gap:8px;font-size:13px}
 .chip.on{border-color:var(--verde);background:var(--verde-bg)}
@@ -155,6 +167,8 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   header button{padding:6px 8px}
   .marca{gap:8px}
   .kpi .v{font-size:20px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tile .p{font-size:20px}
   .hide-sm{display:none}
   tr.lotes-row>td{padding-left:10px}
 }
@@ -242,7 +256,9 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
 
     <!-- ---------- PAINEL ---------- -->
     <section id="painel" class="hidden">
-      <div class="kpis" id="kpis"></div>
+      <div class="resumo" id="resumo"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="tiles-mais" id="tilesMais"></div>
       <div class="pessoas" id="pessoas"></div>
       <div class="abas" id="abas">
         <button data-a="clientes" class="on">Clientes</button>
@@ -311,7 +327,7 @@ const E = {
   sistema: LS.get("sistema", []), lotes: LS.get("lotes", []),
   fila: [], ultimaSync: 0, erroSync: "",
   tipo: LS.get("tipo", "SLITER"), foto: null,
-  aba: "clientes", fPessoa: "", fStatus: "todas", fBusca: "",
+  aba: "clientes", fPessoa: "", fCliente: "", verTodos: false, fStatus: "todas", fBusca: "",
   abertos: new Set(LS.get("abertos", []))
 };
 
@@ -729,12 +745,40 @@ function renderPainel() {
   const nDup = C.lotes.filter(l => l._dup).length;
   const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup;
 
-  $("kpis").innerHTML = `
-    <div class="kpi"><div class="l">Bobinas encontradas</div><div class="v">${achadas} <span class="muted" style="font-size:15px">/ ${comSaldo.length}</span></div>
-      <div class="barra"><i style="width:${pct}%"></i></div><div class="s">${pct}% das bobinas com saldo</div></div>
-    <div class="kpi"><div class="l">Lotes mapeados</div><div class="v">${C.lotes.length}</div><div class="s">${C.pessoas.length} pessoa(s) mapeando</div></div>
-    <div class="kpi"><div class="l">Peso mapeado</div><div class="v">${fmtT(pesoMap)}</div><div class="s">saldo no sistema: ${fmtT(saldoTot)}</div></div>
-    <div class="kpi"><div class="l">Pendências</div><div class="v" style="color:${nPend ? "var(--warn)" : "var(--ok)"}">${nPend}</div><div class="s">${C.fora.length} fora do sistema · ${nDup} possíveis duplicados</div></div>`;
+  const pessoaPeso = ls => filtrarLotes(ls).reduce((t, l) => t + num(l.peso_kg), 0);
+  $("resumo").innerHTML = `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
+    <span><b>${C.lotes.length}</b> lotes</span><span><b>${fmtT(pesoMap)}</b> mapeadas no total</span>
+    <span><b>${C.pessoas.length}</b> pessoa(s)</span>
+    ${nPend ? `<span class="pend" id="irPend"><b>${nPend}</b> pendência(s) ›</span>` : '<span style="color:var(--ok)">sem pendências ✓</span>'}`;
+  if ($("irPend")) $("irPend").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
+
+  const porCli = new Map();
+  C.bobinas.forEach(b => {
+    const c = porCli.get(b.cliente) || {nome: b.cliente, mapeado: 0, saldo: 0};
+    c.mapeado += pessoaPeso(b.lotes); if (b.saldo > 0) c.saldo += b.saldo; porCli.set(b.cliente, c);
+  });
+  const clis = [...porCli.values()].sort((a, b) => b.mapeado - a.mapeado || b.saldo - a.saldo);
+  const foraPeso = C.fora.reduce((t, f) => t + pessoaPeso(f.lotes), 0);
+  const LIM = 6, mostra = E.verTodos ? clis : clis.slice(0, LIM);
+  if (E.fCliente && !mostra.some(c => c.nome === E.fCliente)) { const c = clis.find(x => x.nome === E.fCliente); if (c) mostra.push(c); }
+  $("tiles").innerHTML = mostra.map(c => {
+    const pct = c.saldo ? Math.min(100, Math.round(c.mapeado / c.saldo * 100)) : 0;
+    return `<button class="tile ${E.fCliente === c.nome ? "on" : ""}" data-cli="${esc(c.nome)}" title="${esc(c.nome)}">
+      <div class="n">${esc(c.nome)}</div><div class="p">${fmtT(c.mapeado)}</div>
+      <div class="s">de ${fmtT(c.saldo)} no sistema</div><div class="barra"><i style="width:${pct}%"></i></div></button>`;
+  }).join("") + (foraPeso ? `<button class="tile fora" id="tileFora" title="Lotes cuja bobina não está no sistema">
+      <div class="n">Fora do sistema</div><div class="p">${fmtT(foraPeso)}</div>
+      <div class="s">${C.fora.length} bobina(s) sem cadastro</div></button>` : "");
+  $("tiles").querySelectorAll("[data-cli]").forEach(t => t.onclick = () => {
+    E.fCliente = E.fCliente === t.dataset.cli ? "" : t.dataset.cli;
+    if (E.fCliente) { E.abertos.add("c:" + E.fCliente); LS.set("abertos", [...E.abertos]); }
+    if (E.aba !== "clientes") document.querySelector('#abas [data-a="clientes"]').click(); else renderPainel();
+  });
+  if ($("tileFora")) $("tileFora").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
+  $("tilesMais").innerHTML = (clis.length > LIM ? `<button class="link small" id="verTodos">${E.verTodos ? "Mostrar só os principais" : `Ver todos os clientes (${clis.length})`}</button>` : "")
+    + (E.fCliente ? `<button class="link small" id="limparCli">Mostrar todos na lista ✕</button>` : "");
+  if ($("verTodos")) $("verTodos").onclick = () => { E.verTodos = !E.verTodos; renderPainel(); };
+  if ($("limparCli")) $("limparCli").onclick = () => { E.fCliente = ""; renderPainel(); };
 
   $("pessoas").innerHTML = C.pessoas.length ? `<span class="muted small">Quem mapeou:</span>` + C.pessoas.map(p =>
     `<button class="chip ${E.fPessoa === p.nome ? "on" : ""}" data-p="${esc(p.nome)}">${avatar(p.nome)}<span><b>${esc(p.nome)}</b> · ${p.lotes} lote(s) · ${p.bobinas.size} bobina(s)</span></button>`).join("")
@@ -753,6 +797,7 @@ function renderClientes(C) {
   if (E.fStatus === "encontradas") bs = bs.filter(b => b.lotes.length);
   if (E.fStatus === "nao") bs = bs.filter(b => b.status === "falta");
   if (E.fPessoa) bs = bs.filter(b => filtrarLotes(b.lotes).length);
+  if (E.fCliente) bs = bs.filter(b => b.cliente === E.fCliente);
 
   const grupos = new Map();
   bs.forEach(b => { if (!grupos.has(b.cliente)) grupos.set(b.cliente, []); grupos.get(b.cliente).push(b); });
