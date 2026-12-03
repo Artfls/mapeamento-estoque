@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0f0c">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Inventory Guardian">
@@ -14,8 +14,8 @@
 :root{
   color-scheme:dark;--exc:#c4a1ff;--exc-bg:rgba(196,161,255,.15);
   --verde:#2e9e5b;--verde-h:#37b56a;--verde-bg:rgba(46,158,91,.16);
-  --bg:#0e1411;--card:#151d19;--card2:#1b2520;--ink:#e7eeea;--ink2:#a5b3ac;--ink3:#6f7e76;--line:#26332c;--line2:#34443b;
-  --head:#0a0f0c;--accent:var(--verde);--accent-bg:var(--verde-bg);--campo:#0f1613;
+  --bg:#000000;--card:#101010;--card2:#191919;--ink:#ededed;--ink2:#a6a6a6;--ink3:#727272;--line:#242424;--line2:#333333;
+  --head:#000000;--accent:var(--verde);--accent-bg:var(--verde-bg);--campo:#0a0a0a;
   --ok:#5fd38d;--ok-bg:rgba(95,211,141,.13);--warn:#f2b552;--warn-bg:rgba(242,181,82,.14);
   --bad:#f28b82;--bad-bg:rgba(242,139,130,.14);--info:#7cb4f5;--info-bg:rgba(124,180,245,.14);--r:10px;
 }
@@ -1447,7 +1447,7 @@ function aplicarTema(t) {
   document.documentElement.dataset.tema = t; LS.set("tema", t);
   const rot = t === "escuro" ? "☀️" : "🌙", dica = t === "escuro" ? "Usar tema claro" : "Usar tema escuro";
   ["btnTema", "btnTema2"].forEach(id => { $(id).textContent = window.innerWidth < 700 || id === "btnTema2" ? rot : rot + (t === "escuro" ? " Claro" : " Escuro"); $(id).title = dica; });
-  document.querySelector('meta[name="theme-color"]').content = t === "escuro" ? "#0a0f0c" : "#ffffff";
+  document.querySelector('meta[name="theme-color"]').content = t === "escuro" ? "#000000" : "#ffffff";
 }
 ["btnTema", "btnTema2"].forEach(id => $(id).onclick = () => aplicarTema(document.documentElement.dataset.tema === "escuro" ? "claro" : "escuro"));
 aplicarTema(LS.get("tema", "escuro"));
