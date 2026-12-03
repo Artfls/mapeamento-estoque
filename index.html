@@ -105,6 +105,10 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--verde);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:94vw;white-space:nowrap}
 .selbar button{white-space:nowrap}
 body.comsel main{padding-bottom:90px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chips button{padding:8px 12px;border-radius:999px;font-size:13px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips button.on{background:var(--verde);border-color:var(--verde);color:#fff;font-weight:600}
+.chips .novo{border-style:dashed;color:var(--ink2)}
 .ck{width:18px;height:18px;accent-color:var(--verde);cursor:pointer;margin:0;vertical-align:middle}
 .resumo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);padding:9px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:12px;align-items:center}
 .resumo b{color:var(--ink)}
@@ -234,7 +238,8 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
           <input id="cBob" inputmode="numeric" autocomplete="off" placeholder="132709">
           <div class="sug" id="cSug"></div>
           <div class="campo hidden" id="cCliBox" style="margin-top:6px"><label for="cCli" id="cCliLbl">Cliente desta bobina</label>
-            <input id="cCli" list="cCliLista" autocomplete="off" placeholder="Estoque geral"><datalist id="cCliLista"></datalist></div>
+            <div class="chips" id="cCliChips"></div>
+            <input id="cCli" autocomplete="off" placeholder="ou digite um cliente novo" style="margin-top:6px"></div>
         </div>
 
         <div class="campo">
@@ -340,6 +345,24 @@ async function moverNoSistema(bobs, novo) {
     .map(s => bobs.has(s.bobina) ? linhaSis(s, novo, true) : linhaSis(s, s.cliente, ehMovido(s)));
   await api("importarSistema", {linhas});
   E.sistema.forEach(s => { if (bobs.has(s.bobina)) { const l = linhaSis(s, novo, true); s.cliente = novo; s.produto = l[4]; s.origem = "sistema"; } });
+}
+
+// Botões de cliente (substitui a lista suspensa, que falha em alguns celulares)
+function listaClientes() {
+  const m = new Map(); E.sistema.forEach(s => { const c = normCli(s.cliente); m.set(c, (m.get(c) || 0) + 1); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]);
+}
+function chipsCliente(boxId, inputId, extras = []) {
+  const box = $(boxId), inp = $(inputId);
+  const desenhar = () => {
+    const atual = normCli(inp.value), nomes = [...new Set(extras.map(normCli).concat(listaClientes()))];
+    box.innerHTML = nomes.map(c => `<button type="button" data-c="${esc(c)}" class="${inp.value.trim() && atual === c ? "on" : ""}">${esc(c)}</button>`).join("")
+      + `<button type="button" class="novo" data-novo="1">+ Novo cliente</button>`;
+    box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { inp.value = b.dataset.c; desenhar(); inp.dispatchEvent(new Event("change")); });
+    box.querySelector("[data-novo]").onclick = () => { inp.value = ""; desenhar(); inp.focus(); };
+  };
+  inp.oninput = desenhar;
+  desenhar();
 }
 
 const SEP_LOC = " — ";
@@ -695,7 +718,7 @@ function sugerir() {
     $("cTroca").onclick = () => { E.troca = E.troca === v ? "" : v; $("cCli").value = ""; sugerir(); if (E.troca) $("cCli").focus(); };
     if (E.troca === v) {
       $("cCliLbl").textContent = "Mover esta bobina para o cliente:";
-      $("cCliLista").innerHTML = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort().map(c => `<option value="${esc(c)}">`).join("");
+      chipsCliente("cCliChips", "cCli");
       $("cCliBox").classList.remove("hidden");
     } else $("cCliBox").classList.add("hidden");
     return;
@@ -707,9 +730,9 @@ function sugerir() {
     $("cCliBox").classList.add("hidden");
   } else {
     el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Escolha um cliente abaixo ou deixe vazio para ir para Pendências.</div>`;
-    $("cCliLista").innerHTML = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort().map(c => `<option value="${esc(c)}">`).join("");
     $("cCliLbl").innerHTML = 'Cliente desta bobina <span class="muted tiny">(opcional: vazio = vai para Pendências)</span>';
     if (!$("cCli").value) $("cCli").value = LS.get("ultCli", "");
+    chipsCliente("cCliChips", "cCli", LS.get("ultCli", "") ? [LS.get("ultCli", "")] : []);
     $("cCliBox").classList.remove("hidden");
   }
 }
@@ -877,11 +900,11 @@ function abrirMover() {
   modal(`<div class="topo"><h3>Mover ${E.sel.size} bobina(s) para…</h3><button onclick="fecharModal()">✕</button></div>
     <div class="form">
       <div class="campo"><label>Cliente (escolha um existente ou digite um nome novo)</label>
-        <input id="mvCli" list="mvLista" placeholder="Estoque geral" autocomplete="off">
-        <datalist id="mvLista">${clis.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+        <div class="chips" id="mvChips"></div>
+        <input id="mvCli" placeholder="ou digite um cliente novo" autocomplete="off" style="margin-top:6px"></div>
       <p class="small muted" style="margin:0">Os lotes já mapeados acompanham as bobinas. Nas próximas importações, essas bobinas continuam nesse cliente.</p>
       <div class="err" id="mvErr"></div><button class="pri" id="mvOk">Mover</button></div>`);
-  setTimeout(() => $("mvCli") && $("mvCli").focus(), 50);
+  chipsCliente("mvChips", "mvCli");
   $("mvOk").onclick = async () => {
     const novo = normCli($("mvCli").value);
     if (!$("mvCli").value.trim()) return $("mvErr").textContent = "Digite o nome do cliente.";
@@ -1076,11 +1099,12 @@ function adicionarBobina(bob, cli) {
     <p class="small muted">Ela fica marcada como "manual" e é mantida mesmo se você importar a planilha de novo.</p>
     <div class="form">
       <div class="campo ${bob ? "hidden" : ""}"><label>Número da bobina</label><input id="aBob" inputmode="numeric" value="${esc(bob)}" placeholder="132709"></div>
-      <div class="campo"><label>Cliente</label><input id="aCli" value="${esc(cli)}" list="aCliLista">
-        <datalist id="aCliLista">${[...new Set(E.sistema.map(s => normCli(s.cliente)))].map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+      <div class="campo"><label>Cliente</label><div class="chips" id="aChips"></div>
+        <input id="aCli" value="${esc(cli)}" placeholder="ou digite um cliente novo" style="margin-top:6px"></div>
       <div class="campo"><label>Inspeção (opcional)</label><input id="aIns" inputmode="numeric"></div>
       <div class="campo"><label>Saldo em kg (deixe 0 se não souber)</label><input id="aSaldo" inputmode="numeric" value="0"></div>
       <div class="err" id="aErr"></div><button class="pri" id="aOk">Adicionar</button></div>`);
+  chipsCliente("aChips", "aCli");
   if (!bob) setTimeout(() => $("aBob") && $("aBob").focus(), 50);
   $("aOk").onclick = async () => {
     const b = {bobina: soDig($("aBob").value), cliente: normCli($("aCli").value), inspecao: soDig($("aIns").value), saldo_kg: soDig($("aSaldo").value) || "0", produto: ""};
