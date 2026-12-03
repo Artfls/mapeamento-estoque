@@ -749,7 +749,9 @@ function renderPainel() {
   $("resumo").innerHTML = `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
     <span><b>${C.lotes.length}</b> lotes</span><span><b>${fmtT(pesoMap)}</b> mapeadas no total</span>
     <span><b>${C.pessoas.length}</b> pessoa(s)</span>
-    ${nPend ? `<span class="pend" id="irPend"><b>${nPend}</b> pendência(s) ›</span>` : '<span style="color:var(--ok)">sem pendências ✓</span>'}`;
+    ${nPend ? `<span class="pend" id="irPend"><b>${nPend}</b> pendência(s) ›</span>` : '<span style="color:var(--ok)">sem pendências ✓</span>'}
+    <button class="pri" id="btnExcel" style="margin-left:auto;padding:6px 12px;font-size:13px">⬇ Baixar Excel</button>`;
+  $("btnExcel").onclick = exportar;
   if ($("irPend")) $("irPend").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
 
   const porCli = new Map();
@@ -758,7 +760,6 @@ function renderPainel() {
     c.mapeado += pessoaPeso(b.lotes); if (b.saldo > 0) c.saldo += b.saldo; porCli.set(b.cliente, c);
   });
   const clis = [...porCli.values()].sort((a, b) => b.mapeado - a.mapeado || b.saldo - a.saldo);
-  const foraPeso = C.fora.reduce((t, f) => t + pessoaPeso(f.lotes), 0);
   const LIM = 6, mostra = E.verTodos ? clis : clis.slice(0, LIM);
   if (E.fCliente && !mostra.some(c => c.nome === E.fCliente)) { const c = clis.find(x => x.nome === E.fCliente); if (c) mostra.push(c); }
   $("tiles").innerHTML = mostra.map(c => {
@@ -766,15 +767,12 @@ function renderPainel() {
     return `<button class="tile ${E.fCliente === c.nome ? "on" : ""}" data-cli="${esc(c.nome)}" title="${esc(c.nome)}">
       <div class="n">${esc(c.nome)}</div><div class="p">${fmtT(c.mapeado)}</div>
       <div class="s">de ${fmtT(c.saldo)} no sistema</div><div class="barra"><i style="width:${pct}%"></i></div></button>`;
-  }).join("") + (foraPeso ? `<button class="tile fora" id="tileFora" title="Lotes cuja bobina não está no sistema">
-      <div class="n">Fora do sistema</div><div class="p">${fmtT(foraPeso)}</div>
-      <div class="s">${C.fora.length} bobina(s) sem cadastro</div></button>` : "");
+  }).join("");
   $("tiles").querySelectorAll("[data-cli]").forEach(t => t.onclick = () => {
     E.fCliente = E.fCliente === t.dataset.cli ? "" : t.dataset.cli;
     if (E.fCliente) { E.abertos.add("c:" + E.fCliente); LS.set("abertos", [...E.abertos]); }
     if (E.aba !== "clientes") document.querySelector('#abas [data-a="clientes"]').click(); else renderPainel();
   });
-  if ($("tileFora")) $("tileFora").onclick = () => document.querySelector('#abas [data-a="pendencias"]').click();
   $("tilesMais").innerHTML = (clis.length > LIM ? `<button class="link small" id="verTodos">${E.verTodos ? "Mostrar só os principais" : `Ver todos os clientes (${clis.length})`}</button>` : "")
     + (E.fCliente ? `<button class="link small" id="limparCli">Mostrar todos na lista ✕</button>` : "");
   if ($("verTodos")) $("verTodos").onclick = () => { E.verTodos = !E.verTodos; renderPainel(); };
@@ -1049,15 +1047,17 @@ function exportar() {
     "Lotes achados": b.lotes.length, "Peso mapeado (t)": t3(b.peso), "Status": STATUS[b.status][1], "Origem": b.manual ? "manual" : "sistema",
     "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
   const lot = C.lotes.map(l => { const s = C.sis.get(l.bobina);
-    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)", "Tipo": l.tipo,
-      "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento, "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)),
-      "Mapeado por": l.mapeado_por, "Data/hora": l.criado_em, "Possível duplicado": l._dup ? "sim" : "", "Observação": l.obs,
-      "Foto": l.foto_id && !l.foto_id.startsWith("demo:") ? `https://drive.google.com/file/d/${l.foto_id}/view` : ""}; });
+    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
+      "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
+      "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)), "Saldo da bobina no sistema (t)": s ? t3(num(s.saldo_kg)) : "",
+      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Observação": l.obs,
+      "Foto": l.foto_id && !l.foto_id.startsWith("demo:") ? `https://drive.google.com/file/d/${l.foto_id}/view` : ""}; })
+    .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Cliente.localeCompare(b.Cliente) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
   const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
   const wb = XLSX.utils.book_new();
   const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
-  add(bob, "Bobinas", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
-  add(lot, "Lotes", [11, 10, 28, 8, 10, 9, 12, 10, 9, 16, 19, 18, 20, 50]);
+  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 13, 20, 50]);
+  add(bob, "Bobinas x sistema", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
   XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
