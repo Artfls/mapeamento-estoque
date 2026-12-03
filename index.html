@@ -140,6 +140,11 @@ body.comsel main{padding-bottom:90px}
 .cli-h h3{margin:0;font-size:16px;flex:1;min-width:160px}
 .cli-h .add{padding:4px 10px;font-size:12px;border-color:var(--verde);color:var(--verde-h);background:transparent}
 .cli-h .add:hover{background:var(--verde-bg)}
+.uni{border-top:1px solid var(--line)}
+.uni-h{display:flex;align-items:center;gap:10px;padding:10px 16px 10px 30px;cursor:pointer;flex-wrap:wrap;background:var(--card2)}
+.uni-h:hover{filter:brightness(1.08)}
+.uni-h .add{padding:3px 9px;font-size:12px;border-color:var(--verde);color:var(--verde-h);background:transparent}
+.aberto>.uni-h .seta{transform:rotate(90deg)}
 .seta{transition:transform .15s;display:inline-block;color:var(--ink3)}
 .aberto>.cli-h .seta,.aberto>td .seta{transform:rotate(90deg)}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -347,16 +352,31 @@ async function moverNoSistema(bobs, novo) {
   E.sistema.forEach(s => { if (bobs.has(s.bobina)) { const l = linhaSis(s, novo, true); s.cliente = novo; s.produto = l[4]; s.origem = "sistema"; } });
 }
 
+// Grupo e unidade a partir do nome do cliente:
+//  "PROMA BRASIL AUTOMOTIVA LTDA (JUATUBA)" -> PROMA / JUATUBA
+//  "AETHRA SISTEMAS AUTOMOTIVOS S.A - CENTAURO" -> AETHRA / CENTAURO
+//  "PROMA / A DEFINIR" -> PROMA / A DEFINIR
+const A_DEFINIR = "A DEFINIR";
+function splitCli(nome) {
+  const n = normCli(nome);
+  let m = n.match(/^(.+?)\s*\/\s*(.+)$/);
+  if (m) return {grupo: m[1].trim(), unidade: m[2].trim()};
+  m = n.match(/^(.*?)\s*\(([^()]+)\)\s*$/) || n.match(/^(.*?)\s+-\s+([^-]+)$/);
+  if (m && m[1].trim()) return {grupo: m[1].trim().split(" ")[0], unidade: m[2].trim()};
+  return {grupo: n, unidade: ""};
+}
+const rotuloCli = nome => { const g = splitCli(nome); return g.unidade ? `${g.grupo} · ${g.unidade}` : g.grupo; };
+
 // Botões de cliente (substitui a lista suspensa, que falha em alguns celulares)
 function listaClientes() {
   const m = new Map(); E.sistema.forEach(s => { const c = normCli(s.cliente); m.set(c, (m.get(c) || 0) + 1); });
-  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]);
+  return [...m.entries()].sort((a, b) => rotuloCli(a[0]).localeCompare(rotuloCli(b[0]))).map(x => x[0]);
 }
 function chipsCliente(boxId, inputId, extras = []) {
   const box = $(boxId), inp = $(inputId);
   const desenhar = () => {
     const atual = normCli(inp.value), nomes = [...new Set(extras.map(normCli).concat(listaClientes()))];
-    box.innerHTML = nomes.map(c => `<button type="button" data-c="${esc(c)}" class="${inp.value.trim() && atual === c ? "on" : ""}">${esc(c)}</button>`).join("")
+    box.innerHTML = nomes.map(c => `<button type="button" data-c="${esc(c)}" title="${esc(c)}" class="${inp.value.trim() && atual === c ? "on" : ""}">${esc(rotuloCli(c))}</button>`).join("")
       + `<button type="button" class="novo" data-novo="1">+ Novo cliente</button>`;
     box.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { inp.value = b.dataset.c; desenhar(); inp.dispatchEvent(new Event("change")); });
     box.querySelector("[data-novo]").onclick = () => { inp.value = ""; desenhar(); inp.focus(); };
@@ -565,7 +585,7 @@ function calcular() {
     const saldo = num(s.saldo_kg);
     let status = ls.length ? (saldo <= 0 ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
     return {
-      bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), saldo, produto: prodLimpo(s.produto),
+      bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), ...splitCli(s.cliente), saldo, produto: prodLimpo(s.produto),
       manual: ehManual(s), movido: ehMovido(s), lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
     };
   });
@@ -713,7 +733,7 @@ function sugerir() {
   if (!v) { el.innerHTML = ""; $("cCliBox").classList.add("hidden"); return; }
   const exato = E.sistema.find(s => s.bobina === v);
   if (exato) {
-    el.innerHTML = `<div class="b-ok" style="display:flex;align-items:center;gap:8px">✓ <span style="flex:1">${esc(normCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</span>
+    el.innerHTML = `<div class="b-ok" style="display:flex;align-items:center;gap:8px">✓ <span style="flex:1">${esc(rotuloCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</span>
       <button class="link" id="cTroca" style="padding:2px 4px;font-size:13px">${E.troca === v ? "manter" : "outro cliente?"}</button></div>`;
     $("cTroca").onclick = () => { E.troca = E.troca === v ? "" : v; $("cCli").value = ""; sugerir(); if (E.troca) $("cCli").focus(); };
     if (E.troca === v) {
@@ -725,7 +745,7 @@ function sugerir() {
   }
   const ops = E.sistema.filter(s => s.bobina.startsWith(v)).slice(0, 4);
   if (ops.length && v.length < 6) {
-    el.innerHTML = ops.map(s => `<div class="opt" data-b="${esc(s.bobina)}"><b>${esc(s.bobina)}</b> · ${esc(normCli(s.cliente))}</div>`).join("");
+    el.innerHTML = ops.map(s => `<div class="opt" data-b="${esc(s.bobina)}"><b>${esc(s.bobina)}</b> · ${esc(rotuloCli(s.cliente))}</div>`).join("");
     el.querySelectorAll("[data-b]").forEach(d => d.onclick = () => { $("cBob").value = d.dataset.b; sugerir(); $("cEsp").value ? $("cLar").focus() : $("cEsp").focus(); });
     $("cCliBox").classList.add("hidden");
   } else {
@@ -837,7 +857,7 @@ function renderPainel() {
   const pesoMap = C.lotes.reduce((t, l) => t + num(l.peso_kg), 0);
   const saldoTot = comSaldo.reduce((t, b) => t + b.saldo, 0);
   const nDup = C.lotes.filter(l => l._dup).length;
-  const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup;
+  const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup + C.bobinas.filter(b => b.unidade === A_DEFINIR).length;
 
   const pessoaPeso = ls => filtrarLotes(ls).reduce((t, l) => t + num(l.peso_kg), 0);
   $("resumo").innerHTML = `<span><b>${achadas}/${comSaldo.length}</b> bobinas encontradas</span>
@@ -850,8 +870,8 @@ function renderPainel() {
 
   const porCli = new Map();
   C.bobinas.forEach(b => {
-    const c = porCli.get(b.cliente) || {nome: b.cliente, mapeado: 0, saldo: 0};
-    c.mapeado += pessoaPeso(b.lotes); if (b.saldo > 0) c.saldo += b.saldo; porCli.set(b.cliente, c);
+    const c = porCli.get(b.grupo) || {nome: b.grupo, mapeado: 0, saldo: 0, unids: new Set()};
+    c.mapeado += pessoaPeso(b.lotes); if (b.saldo > 0) c.saldo += b.saldo; if (b.unidade) c.unids.add(b.unidade); porCli.set(b.grupo, c);
   });
   const clis = [...porCli.values()].sort((a, b) => b.mapeado - a.mapeado || b.saldo - a.saldo);
   const LIM = 6, mostra = E.verTodos ? clis : clis.slice(0, LIM);
@@ -860,11 +880,11 @@ function renderPainel() {
     const pct = c.saldo ? Math.min(100, Math.round(c.mapeado / c.saldo * 100)) : 0;
     return `<button class="tile ${E.fCliente === c.nome ? "on" : ""}" data-cli="${esc(c.nome)}" title="${esc(c.nome)}">
       <div class="n">${esc(c.nome)}</div><div class="p">${fmtT(c.mapeado)}</div>
-      <div class="s">de ${fmtT(c.saldo)} no sistema</div><div class="barra"><i style="width:${pct}%"></i></div></button>`;
+      <div class="s">de ${fmtT(c.saldo)} no sistema${c.unids.size > 1 ? ` · ${c.unids.size} unidades` : ""}</div><div class="barra"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
   $("tiles").querySelectorAll("[data-cli]").forEach(t => t.onclick = () => {
     E.fCliente = E.fCliente === t.dataset.cli ? "" : t.dataset.cli;
-    if (E.fCliente) { E.abertos.add("c:" + E.fCliente); LS.set("abertos", [...E.abertos]); }
+    if (E.fCliente) { E.abertos.add("g:" + E.fCliente); LS.set("abertos", [...E.abertos]); }
     if (E.aba !== "clientes") document.querySelector('#abas [data-a="clientes"]').click(); else renderPainel();
   });
   $("tilesMais").innerHTML = (clis.length > LIM ? `<button class="link small" id="verTodos">${E.verTodos ? "Mostrar só os principais" : `Ver todos os clientes (${clis.length})`}</button>` : "")
@@ -925,33 +945,56 @@ function renderClientes(C) {
   if (E.fStatus === "encontradas") bs = bs.filter(b => b.lotes.length);
   if (E.fStatus === "nao") bs = bs.filter(b => b.status === "falta");
   if (E.fPessoa) bs = bs.filter(b => filtrarLotes(b.lotes).length);
-  if (E.fCliente) bs = bs.filter(b => b.cliente === E.fCliente);
+  if (E.fCliente) bs = bs.filter(b => b.grupo === E.fCliente);
 
-  const grupos = new Map();
-  bs.forEach(b => { if (!grupos.has(b.cliente)) grupos.set(b.cliente, []); grupos.get(b.cliente).push(b); });
   if (!E.sistema.length) {
     $("listaClientes").innerHTML = `<div class="card vazio">Nenhuma bobina do sistema carregada ainda.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button>
       <button onclick="adicionarBobina('', '')">Adicionar bobina manualmente</button></div>`;
     return;
   }
+  const grupos = new Map();
+  bs.forEach(b => {
+    if (!grupos.has(b.grupo)) grupos.set(b.grupo, new Map());
+    const us = grupos.get(b.grupo); if (!us.has(b.cliente)) us.set(b.cliente, []); us.get(b.cliente).push(b);
+  });
   if (!grupos.size) { $("listaClientes").innerHTML = `<div class="card vazio">Nada encontrado com esses filtros.</div>`; return; }
 
   const forcarAberto = !!(E.fBusca || E.fPessoa);
-  $("listaClientes").innerHTML = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length).map(([cli, lista]) => {
-    const kC = "c:" + cli, aberto = forcarAberto || E.abertos.has(kC);
+  const ORD = {falta: 0, zero: 1, ok: 2, vazia: 3};
+  const resumo = lista => {
     const comSaldo = lista.filter(b => b.saldo > 0), ach = comSaldo.filter(b => b.lotes.length).length;
-    const nl = lista.reduce((t, b) => t + filtrarLotes(b.lotes).length, 0);
-    const p = comSaldo.length ? Math.round(ach / comSaldo.length * 100) : 0;
-    lista.sort((a, b) => ({falta: 0, zero: 1, ok: 2, vazia: 3}[a.status] - {falta: 0, zero: 1, ok: 2, vazia: 3}[b.status]) || a.bobina.localeCompare(b.bobina));
+    return {ach, tot: comSaldo.length, nl: lista.reduce((t, b) => t + filtrarLotes(b.lotes).length, 0),
+      peso: lista.reduce((t, b) => t + filtrarLotes(b.lotes).reduce((u, l) => u + num(l.peso_kg), 0), 0),
+      p: comSaldo.length ? Math.round(ach / comSaldo.length * 100) : 0};
+  };
+  const tabela = (cli, lista) => {
+    lista.sort((a, b) => ORD[a.status] - ORD[b.status] || a.bobina.localeCompare(b.bobina));
+    return `<div class="tbl-wrap"><table>
+      <thead><tr><th style="width:28px"><input type="checkbox" class="ck" data-selcli="${esc(cli)}" title="Selecionar todas" ${lista.length && lista.every(b => E.sel.has(b.bobina)) ? "checked" : ""}></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+      <tbody>${lista.map(b => linhaBobina(b)).join("")}</tbody></table></div>`;
+  };
+  const ordUn = ([a], [b]) => (splitCli(a).unidade === A_DEFINIR) - (splitCli(b).unidade === A_DEFINIR) || a.localeCompare(b);
+
+  $("listaClientes").innerHTML = [...grupos.entries()].sort((a, b) => resumo([...b[1].values()].flat()).peso - resumo([...a[1].values()].flat()).peso || a[0].localeCompare(b[0])).map(([g, us]) => {
+    const todas = [...us.values()].flat(), r = resumo(todas);
+    const kG = "g:" + g, aberto = forcarAberto || E.abertos.has(kG);
+    const unidades = [...us.entries()].sort(ordUn);
+    const umaSo = unidades.length === 1 && !splitCli(unidades[0][0]).unidade;
     return `<div class="card cli ${aberto ? "aberto" : ""}">
-      <div class="cli-h" data-k="${esc(kC)}"><span class="seta">▶</span><h3>${esc(cli)}</h3>
-        <button class="add" data-addcli="${esc(cli)}" title="Adicionar uma bobina a este cliente">+ Bobina</button>
-        <span class="small muted">${ach}/${comSaldo.length} bobinas · ${nl} lote(s)</span>
-        <span style="width:120px" class="hide-sm"><span class="barra" style="margin:0"><i style="width:${p}%"></i></span></span>
-        <b class="small">${p}%</b></div>
-      ${aberto ? `<div class="tbl-wrap"><table>
-        <thead><tr><th style="width:28px"><input type="checkbox" class="ck" data-selcli="${esc(cli)}" title="Selecionar todas" ${lista.length && lista.every(b => E.sel.has(b.bobina)) ? "checked" : ""}></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
-        <tbody>${lista.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : ""}
+      <div class="cli-h" data-k="${esc(kG)}"><span class="seta">▶</span><h3>${esc(g)}</h3>
+        ${umaSo ? `<button class="add" data-addcli="${esc(unidades[0][0])}" title="Adicionar uma bobina">+ Bobina</button>` : ""}
+        <span class="small muted">${fmtT(r.peso)} · ${r.ach}/${r.tot} bobinas · ${r.nl} lote(s)</span>
+        <span style="width:120px" class="hide-sm"><span class="barra" style="margin:0"><i style="width:${r.p}%"></i></span></span>
+        <b class="small">${r.p}%</b></div>
+      ${!aberto ? "" : umaSo ? tabela(unidades[0][0], unidades[0][1]) : unidades.map(([cli, lista]) => {
+        const u = splitCli(cli).unidade || "(sem unidade)", ru = resumo(lista), kU = "u:" + cli, ab = forcarAberto || E.abertos.has(kU);
+        const def = u === A_DEFINIR;
+        return `<div class="uni ${ab ? "aberto" : ""}">
+          <div class="uni-h" data-k="${esc(kU)}"><span class="seta">▶</span><b>${esc(u)}</b>${def ? ' <span class="badge b-warn">verificar</span>' : ""}
+            <span class="small muted" style="flex:1">${fmtT(ru.peso)} · ${ru.ach}/${ru.tot} bobinas · ${ru.nl} lote(s)</span>
+            <button class="add" data-addcli="${esc(cli)}" title="Adicionar bobina nesta unidade">+ Bobina</button></div>
+          ${ab ? tabela(cli, lista) : ""}</div>`;
+      }).join("")}
     </div>`;
   }).join("");
 
@@ -1008,8 +1051,15 @@ function renderPendencias(C, nDup) {
   const zero = C.bobinas.filter(b => b.status === "zero");
   const falta = C.bobinas.filter(b => b.status === "falta");
   const dups = C.lotes.filter(l => l._dup);
+  const adef = C.bobinas.filter(b => b.unidade === A_DEFINIR);
 
-  $("abaPend").innerHTML = `
+  $("abaPend").innerHTML = (adef.length ? `
+    <div class="sec card">
+      <h3>Unidade a definir <span class="badge b-warn">${adef.length}</span></h3>
+      <p class="small muted">Bobinas que estavam num cliente sem unidade e não vieram no arquivo do sistema. Confira no sistema, marque as caixinhas e use "Mover…" para a unidade certa.</p>
+      <div class="tbl-wrap"><table><thead><tr><th></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+      <tbody>${adef.map(b => linhaBobina(b)).join("")}</tbody></table></div>
+    </div>` : "") + `
     <div class="sec card">
       <h3>Lotes com bobina fora do sistema <span class="badge b-bad">${C.fora.length}</span></h3>
       <p class="small muted">Existem no físico, mas a bobina não está na planilha do sistema. Corrija o número se foi erro de digitação, ou adicione a bobina manualmente.</p>
@@ -1205,11 +1255,16 @@ async function lerPlanilha(e) {
         const fresco = await api("dados"); E.sistema = fresco.sistema;
         const atualS = new Map(E.sistema.map(x => [x.bobina, x]));
         const vistos = new Set();
+        // Grupos com unidade presentes no arquivo (ex.: PROMA). Clientes antigos sem unidade desse grupo
+        // (ex.: "PROMA PROMA") passam a seguir o arquivo; o que não estiver nele vai para "GRUPO / A DEFINIR".
+        const gruposArq = new Set(dados.map(d => splitCli(d.cliente)).filter(x => x.unidade).map(x => x.grupo));
+        const grpDe = nome => { const x = splitCli(nome); return x.unidade ? x.grupo : normCli(nome).split(" ")[0]; };
+        const legado = a => { const x = splitCli(a.cliente); return (!x.unidade || x.unidade === A_DEFINIR) && gruposArq.has(grpDe(a.cliente)); };
         const linhas = [];
         for (const d of dados) {
           if (vistos.has(d.bobina)) continue; vistos.add(d.bobina);
           const a = atualS.get(d.bobina);
-          const manter = a && (ehMovido(a) || ehManual(a)) && normCli(a.cliente) !== d.cliente;
+          const manter = a && (ehMovido(a) || ehManual(a)) && normCli(a.cliente) !== d.cliente && !legado(a);
           linhas.push([d.bobina, d.inspecao || (a ? a.inspecao : ""), manter ? normCli(a.cliente) : d.cliente,
             String(Math.round(d.saldo * 1000) / 1000),
             (d.produto || (a ? prodLimpo(a.produto) : "")) + (a && a.origem !== "manual" && ehManual(a) ? MK_MAN : "") + (manter ? MK_MOV : "")]);
@@ -1219,7 +1274,15 @@ async function lerPlanilha(e) {
         const atualS2 = new Map(E.sistema.map(x => [x.bobina, x]));
         baixas.forEach(b => { const a = atualS2.get(b); if (a && (ehMovido(a) || ehManual(a)) && a.origem !== "manual") linhas.push(linhaSis(a, a.cliente, ehMovido(a))); });
         dados.forEach(d => atualS.has(d.bobina) ? atual++ : novas++);
-        E.sistema.filter(x => x.origem !== "manual" && !vistos.has(x.bobina)).forEach(x => {
+        E.sistema.filter(x => !vistos.has(x.bobina)).forEach(x => {
+          if (legado(x)) {
+            if (!(ehMovido(x) || ehManual(x) || comLote.has(x.bobina)) && num(x.saldo_kg) < m) { baixas.add(x.bobina); return; }
+            const destino = grpDe(x.cliente) + " / " + A_DEFINIR;
+            linhas.push([x.bobina, x.inspecao || "", destino, String(x.saldo_kg || "0"),
+              prodLimpo(x.produto) + (ehManual(x) ? MK_MAN : "") + MK_MOV]);
+            mantidas++; return;
+          }
+          if (x.origem === "manual") return;
           const protegida = ehMovido(x) || ehManual(x) || comLote.has(x.bobina);
           if (!protegida && num(x.saldo_kg) < m) { baixas.add(x.bobina); return; }
           if (modo === "juntar" || protegida) { linhas.push(linhaSis(x, x.cliente, ehMovido(x))); mantidas++; }
@@ -1238,20 +1301,22 @@ async function lerPlanilha(e) {
 function exportar() {
   const C = calcular();
   const t3 = kg => Math.round(kg) / 1000;
-  const bob = C.bobinas.map(b => ({"Cliente": b.cliente, "Bobina": b.bobina, "Inspeção": b.inspecao, "Saldo sistema (t)": t3(b.saldo),
+  const bob = C.bobinas.map(b => ({"Grupo": b.grupo, "Unidade": b.unidade, "Cliente (sistema)": b.cliente, "Bobina": b.bobina, "Inspeção": b.inspecao, "Saldo sistema (t)": t3(b.saldo),
     "Lotes achados": b.lotes.length, "Peso mapeado (t)": t3(b.peso), "Status": STATUS[b.status][1], "Origem": b.manual ? "manual" : "sistema",
     "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
   const lot = C.lotes.map(l => { const s = C.sis.get(l.bobina);
-    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
+    const gu = s ? splitCli(s.cliente) : {grupo: "(fora do sistema)", unidade: ""};
+    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Grupo": gu.grupo, "Unidade": gu.unidade, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
       "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
       "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)), "Saldo da bobina no sistema (t)": s ? t3(num(s.saldo_kg)) : "",
       "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Localização": lerObs(l.obs).loc, "Descrição": lerObs(l.obs).desc}; })
-    .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Cliente.localeCompare(b.Cliente) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
+    .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Grupo.localeCompare(b.Grupo) ||
+      ((a.Unidade === A_DEFINIR) - (b.Unidade === A_DEFINIR)) || a.Unidade.localeCompare(b.Unidade) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
   const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
   const wb = XLSX.utils.book_new();
   const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
-  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
-  add(bob, "Bobinas x sistema", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
+  add(lot, "Lotes mapeados", [11, 10, 12, 12, 30, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
+  add(bob, "Bobinas x sistema", [12, 12, 34, 10, 11, 16, 13, 16, 34, 9, 24]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
   XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
