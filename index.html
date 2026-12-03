@@ -233,6 +233,8 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
           <label for="cBob">Bobina</label>
           <input id="cBob" inputmode="numeric" autocomplete="off" placeholder="132709">
           <div class="sug" id="cSug"></div>
+          <div class="campo hidden" id="cCliBox" style="margin-top:6px"><label for="cCli">Cliente desta bobina <span class="muted tiny">(opcional: vazio = vai para Pendências)</span></label>
+            <input id="cCli" list="cCliLista" autocomplete="off" placeholder="Estoque geral"><datalist id="cCliLista"></datalist></div>
         </div>
 
         <div class="campo">
@@ -249,6 +251,15 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
           <label for="cPeso">Peso (kg)</label>
           <input id="cPeso" inputmode="numeric" placeholder="1805">
           <div class="ajuda" id="cPesoTxt"></div>
+        </div>
+
+        <div class="campo">
+          <label for="cDesc">Descrição <span class="muted tiny">(opcional)</span></label>
+          <input id="cDesc" autocomplete="off" placeholder="Ex.: etiqueta rasgada">
+        </div>
+        <div class="campo">
+          <label for="cLoc">Localização <span class="muted tiny">(opcional, fica salva para os próximos)</span></label>
+          <input id="cLoc" list="cLocLista" autocomplete="off" placeholder="Ex.: Rua 3, Baia B"><datalist id="cLocLista"></datalist>
         </div>
 
         <div class="err" id="cErr"></div>
@@ -313,6 +324,14 @@ const hora = s => String(s || "").slice(11, 16);
 const dataHora = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s; };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const fotoUrl = id => id.startsWith("demo:") ? DEMO_FOTOS.get(id) || "" : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+const SEP_LOC = " — ";
+function lerObs(obs) {
+  const t = String(obs || "");
+  if (!t.startsWith("📍 ")) return {loc: "", desc: t};
+  const r = t.slice(3), i = r.indexOf(SEP_LOC);
+  return i < 0 ? {loc: r.trim(), desc: ""} : {loc: r.slice(0, i).trim(), desc: r.slice(i + SEP_LOC.length).trim()};
+}
+const montarObs = (loc, desc) => loc ? "📍 " + loc + (desc ? SEP_LOC + desc : "") : desc;
 const dimTexto = l => [l.espessura, l.largura, l.tipo === "BLK" ? l.comprimento : ""].filter(Boolean).join(" × ");
 
 function toast(msg, ms = 2600) {
@@ -423,6 +442,10 @@ async function processarFila() {
     while (E.fila.length) {
       const l = E.fila[0];
       try {
+        if (l._novoCliente && !E.sistema.some(s => s.bobina === l.bobina)) {
+          await api("adicionarBobina", {bobina: {bobina: l.bobina, cliente: l._novoCliente, inspecao: "", saldo_kg: "0", produto: ""}});
+          E.sistema.push({bobina: l.bobina, inspecao: "", cliente: l._novoCliente, saldo_kg: "0", produto: "", origem: "manual"});
+        }
         await api("salvarLote", {lote: l});
         await Fila.del(l.id);
         E.fila.shift();
@@ -645,18 +668,23 @@ $("cPeso").addEventListener("keydown", e => { if (e.key === "Enter") { e.prevent
 
 function sugerir() {
   const v = soDig($("cBob").value), el = $("cSug");
-  if (!v) { el.innerHTML = ""; return; }
+  if (!v) { el.innerHTML = ""; $("cCliBox").classList.add("hidden"); return; }
   const exato = E.sistema.find(s => s.bobina === v);
   if (exato) {
     el.innerHTML = `<div class="b-ok">✓ ${esc(normCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</div>`;
+    $("cCliBox").classList.add("hidden");
     return;
   }
   const ops = E.sistema.filter(s => s.bobina.startsWith(v)).slice(0, 4);
   if (ops.length && v.length < 6) {
     el.innerHTML = ops.map(s => `<div class="opt" data-b="${esc(s.bobina)}"><b>${esc(s.bobina)}</b> · ${esc(normCli(s.cliente))}</div>`).join("");
     el.querySelectorAll("[data-b]").forEach(d => d.onclick = () => { $("cBob").value = d.dataset.b; sugerir(); $("cEsp").value ? $("cLar").focus() : $("cEsp").focus(); });
+    $("cCliBox").classList.add("hidden");
   } else {
-    el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Pode salvar: ela vai para Pendências.</div>`;
+    el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Escolha um cliente abaixo ou deixe vazio para ir para Pendências.</div>`;
+    $("cCliLista").innerHTML = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort().map(c => `<option value="${esc(c)}">`).join("");
+    if (!$("cCli").value) $("cCli").value = LS.get("ultCli", "");
+    $("cCliBox").classList.remove("hidden");
   }
 }
 $("cBob").addEventListener("input", () => { sugerir(); $("cErr").textContent = ""; });
@@ -671,14 +699,20 @@ $("btnSalvar").onclick = async () => {
   if (!esp || !lar) return err("Preencha espessura e largura.");
   if (E.tipo === "BLK" && !com) return err("Blank precisa do comprimento.");
   if (!peso) return err("Digite o peso em kg.");
-  if (!E.sistema.some(s => s.bobina === bob) && !confirm(`A bobina ${bob} não está na planilha do sistema.\n\nSalvar mesmo assim? (vai para Pendências)`)) return;
+  const naoExiste = !E.sistema.some(s => s.bobina === bob) && !E.fila.some(f => f.bobina === bob && f._novoCliente);
+  const novoCli = naoExiste ? normCli($("cCli").value) : "";
+  const temCli = naoExiste && $("cCli").value.trim();
+  if (naoExiste && !temCli && !confirm(`A bobina ${bob} não está na planilha do sistema.\n\nSalvar mesmo assim? (vai para Pendências)`)) return;
   if (num(esp) > 20 && !confirm(`Espessura ${esp} mm parece alta. Confirma?`)) return;
   const lote = {id: uid(), criado_em: agora(), mapeado_por: E.nome, bobina: bob, tipo: E.tipo,
-    espessura: esp, largura: lar, comprimento: com, peso_kg: peso, foto: E.foto, obs: ""};
+    espessura: esp, largura: lar, comprimento: com, peso_kg: peso, foto: E.foto,
+    obs: montarObs($("cLoc").value.trim(), $("cDesc").value.trim())};
+  if (temCli) { lote._novoCliente = novoCli; LS.set("ultCli", $("cCli").value.trim()); }
+  LS.set("ultLoc", $("cLoc").value.trim());
   await Fila.add(lote);
   E.fila.push(lote);
   limparFoto();
-  $("cLar").value = ""; $("cCom").value = ""; $("cPeso").value = "";
+  $("cLar").value = ""; $("cCom").value = ""; $("cPeso").value = ""; $("cDesc").value = "";
   atualizarAjuda(); renderSync(); renderColeta();
   toast(`Lote da bobina ${bob} salvo ✓`);
   if (navigator.vibrate) navigator.vibrate(40);
@@ -687,6 +721,8 @@ $("btnSalvar").onclick = async () => {
 
 function renderColeta() {
   if (E.modo !== "celular") return;
+  const locs = [...new Set(E.lotes.map(l => lerObs(l.obs).loc).filter(Boolean))].sort();
+  $("cLocLista").innerHTML = locs.map(x => `<option value="${esc(x)}">`).join("");
   setTipoVisual();
   const meus = E.lotes.filter(l => l.mapeado_por === E.nome);
   const total = E.lotes.length + E.fila.length;
@@ -700,7 +736,7 @@ function renderColeta() {
   $("recentes").innerHTML = lista.length ? lista.map(({l, st}) => {
     const src = l.foto ? "data:image/jpeg;base64," + l.foto : (l._local || (l.foto_id ? fotoUrl(l.foto_id) : ""));
     return `<div class="it">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<span class="av" style="background:#34443b">–</span>`}
-      <div class="grow"><b>${esc(l.bobina)}</b> · ${esc(l.tipo)} · ${esc(dimTexto(l))}<br><span class="muted">${fmtT(num(l.peso_kg))} · ${hora(l.criado_em)}</span></div>
+      <div class="grow"><b>${esc(l.bobina)}</b> · ${esc(l.tipo)} · ${esc(dimTexto(l))}<br><span class="muted">${fmtT(num(l.peso_kg))} · ${hora(l.criado_em)}${lerObs(l.obs).loc ? " · 📍 " + esc(lerObs(l.obs).loc) : ""}${lerObs(l.obs).desc ? " · 💬" : ""}</span></div>
       ${st === "ok" ? '<span class="badge b-ok">enviado</span>' : '<span class="badge b-warn">enviando</span>'}</div>`;
   }).join("") : `<div class="muted small">Nenhum lote ainda. Tire a primeira foto!</div>`;
 }
@@ -892,10 +928,11 @@ function linhaBobina(b) {
 }
 
 function tabelaLotes(ls, mostrarBobina = false) {
-  return `<table class="lt"><thead><tr><th>Lote</th><th>Tipo</th><th>Dimensional</th><th class="num">Peso</th><th>Mapeado por</th><th class="hide-sm">Quando</th><th></th></tr></thead><tbody>
+  return `<table class="lt"><thead><tr><th>Lote</th><th>Tipo</th><th>Dimensional</th><th class="num">Peso</th><th class="hide-sm">Local</th><th>Mapeado por</th><th class="hide-sm">Quando</th><th></th></tr></thead><tbody>
     ${ls.map(l => `<tr>
       <td class="mono">${esc(l.bobina)}.${l._seq}${l._dup ? ' <span class="badge b-warn" title="Mesma bobina, dimensional e peso de outro lote">possível duplicado</span>' : ""}</td>
       <td>${esc(l.tipo)}</td><td>${esc(dimTexto(l))}</td><td class="num">${fmtT(num(l.peso_kg))}</td>
+      <td class="hide-sm small">${(o => `${esc(o.loc || "—")}${o.desc ? ` <span title="${esc(o.desc)}" style="cursor:help">💬</span>` : ""}`)(lerObs(l.obs))}</td>
       <td>${avatar(l.mapeado_por)} <span class="small">${esc(l.mapeado_por)}</span></td>
       <td class="hide-sm small muted">${esc(dataHora(l.criado_em))}</td>
       <td class="acoes">
@@ -966,7 +1003,8 @@ function abrirFoto(id) {
   modal(`<div class="topo"><h3>Lote ${esc(l.bobina)}.${l._seq} · ${esc(l.tipo)} · ${esc(dimTexto(l))} · ${fmtT(num(l.peso_kg))}</h3><button onclick="fecharModal()">Fechar ✕</button></div>
     <img src="${esc(src)}" alt="Foto do lote" onerror="this.onerror=null;this.src='https://lh3.googleusercontent.com/d/${esc(l.foto_id)}=w1600'">
     <p class="small muted" style="margin:10px 0 0">${avatar(l.mapeado_por)} ${esc(l.mapeado_por)} · ${esc(dataHora(l.criado_em))}
-      ${s ? ` · ${esc(normCli(s.cliente))}${s.inspecao ? " · inspeção " + esc(s.inspecao) : ""}` : ' · <span class="badge b-bad">bobina fora do sistema</span>'}</p>`);
+      ${s ? ` · ${esc(normCli(s.cliente))}${s.inspecao ? " · inspeção " + esc(s.inspecao) : ""}` : ' · <span class="badge b-bad">bobina fora do sistema</span>'}</p>
+    ${(o => (o.loc || o.desc) ? `<p style="margin:8px 0 0;font-size:14px">${o.loc ? "📍 " + esc(o.loc) : ""}${o.loc && o.desc ? "<br>" : ""}${o.desc ? "💬 " + esc(o.desc) : ""}</p>` : "")(lerObs(l.obs))}`);
 }
 
 function editarLote(id) {
@@ -979,13 +1017,14 @@ function editarLote(id) {
         <div class="campo"><label>Largura</label><input id="xLar" value="${esc(l.largura)}"></div>
         <div class="campo"><label>Comprimento</label><input id="xCom" value="${esc(l.comprimento)}"></div></div>
       <div class="campo"><label>Peso (kg)</label><input id="xPeso" inputmode="numeric" value="${esc(l.peso_kg)}"></div>
-      <div class="campo"><label>Observação</label><input id="xObs" value="${esc(l.obs)}"></div>
+      <div class="campo"><label>Localização</label><input id="xLoc" value="${esc(lerObs(l.obs).loc)}"></div>
+      <div class="campo"><label>Descrição</label><input id="xDesc" value="${esc(lerObs(l.obs).desc)}"></div>
       <div class="err" id="xErr"></div>
       <button class="pri" id="xSalvar">Salvar alterações</button></div>`);
   $("xSalvar").onclick = async () => {
     const campos = {bobina: soDig($("xBob").value), tipo: $("xTipo").value, espessura: $("xEsp").value.trim(),
       largura: $("xLar").value.trim(), comprimento: $("xTipo").value === "BLK" ? $("xCom").value.trim() : "",
-      peso_kg: soDig($("xPeso").value), obs: $("xObs").value.trim()};
+      peso_kg: soDig($("xPeso").value), obs: montarObs($("xLoc").value.trim(), $("xDesc").value.trim())};
     if (!campos.bobina || !campos.peso_kg) return $("xErr").textContent = "Bobina e peso são obrigatórios.";
     $("xSalvar").disabled = true;
     try { await api("editarLote", {id, campos}); Object.assign(l, campos); fecharModal(); render(); toast("Lote atualizado"); }
@@ -1101,12 +1140,12 @@ function exportar() {
     return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
       "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
       "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)), "Saldo da bobina no sistema (t)": s ? t3(num(s.saldo_kg)) : "",
-      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Observação": l.obs}; })
+      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Localização": lerObs(l.obs).loc, "Descrição": lerObs(l.obs).desc}; })
     .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Cliente.localeCompare(b.Cliente) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
   const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
   const wb = XLSX.utils.book_new();
   const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
-  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 24]);
+  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
   add(bob, "Bobinas x sistema", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
@@ -1126,6 +1165,7 @@ function aplicarTema(t) {
 aplicarTema(LS.get("tema", "escuro"));
 
 setTipo(E.tipo);
+$("cLoc").value = LS.get("ultLoc", "");
 if (DEMO && !E.codigo) { $("eCod").placeholder = "1234 (demonstração)"; }
 iniciar();
 </script>
