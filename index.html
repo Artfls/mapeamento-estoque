@@ -102,6 +102,10 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .kpi .s{font-size:12px;color:var(--ink3)}
 .barra{height:6px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:6px}
 .barra i{display:block;height:100%;background:var(--verde)}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--verde);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:94vw;white-space:nowrap}
+.selbar button{white-space:nowrap}
+body.comsel main{padding-bottom:90px}
+.ck{width:18px;height:18px;accent-color:var(--verde);cursor:pointer;margin:0;vertical-align:middle}
 .resumo{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--ink2);padding:9px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);margin-bottom:12px;align-items:center}
 .resumo b{color:var(--ink)}
 .resumo .pend{color:var(--warn);cursor:pointer}.resumo .pend b{color:var(--warn)}
@@ -169,6 +173,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   .kpi .v{font-size:20px}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tile .p{font-size:20px}
+  .selbar{left:10px;right:10px;transform:none;width:auto;justify-content:space-between;gap:8px;padding:8px 10px;font-size:14px}
   .hide-sm{display:none}
   tr.lotes-row>td{padding-left:10px}
 }
@@ -280,6 +285,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   </main>
 </div>
 
+<div id="selbar" class="selbar hidden"></div>
 <div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
 <div id="toast" class="hidden"></div>
 
@@ -327,7 +333,7 @@ const E = {
   sistema: LS.get("sistema", []), lotes: LS.get("lotes", []),
   fila: [], ultimaSync: 0, erroSync: "",
   tipo: LS.get("tipo", "SLITER"), foto: null,
-  aba: "clientes", fPessoa: "", fCliente: "", verTodos: false, fStatus: "todas", fBusca: "",
+  aba: "clientes", fPessoa: "", fCliente: "", verTodos: false, sel: new Set(), fStatus: "todas", fBusca: "",
   abertos: new Set(LS.get("abertos", []))
 };
 
@@ -785,6 +791,44 @@ function renderPainel() {
   $("nPend").textContent = nPend || "";
 
   if (E.aba === "clientes") renderClientes(C); else renderPendencias(C, nDup);
+  renderSelbar();
+}
+
+function renderSelbar() {
+  const bar = $("selbar");
+  [...E.sel].forEach(b => { if (!E.sistema.some(s => s.bobina === b)) E.sel.delete(b); });
+  const tem = E.sel.size && E.modo === "pc";
+  document.body.classList.toggle("comsel", !!tem);
+  if (!tem) { bar.classList.add("hidden"); return; }
+  bar.innerHTML = `<span><b>${E.sel.size}</b> ${window.innerWidth < 700 ? "selec." : "bobina(s) selecionada(s)"}</span>
+    <button class="pri" id="sbMover">${window.innerWidth < 700 ? "Mover…" : "Mover para cliente…"}</button><button id="sbLimpar">Cancelar</button>`;
+  bar.classList.remove("hidden");
+  $("sbMover").onclick = abrirMover;
+  $("sbLimpar").onclick = () => { E.sel.clear(); renderPainel(); };
+}
+
+function abrirMover() {
+  const clis = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort();
+  modal(`<div class="topo"><h3>Mover ${E.sel.size} bobina(s) para…</h3><button onclick="fecharModal()">✕</button></div>
+    <div class="form">
+      <div class="campo"><label>Cliente (escolha um existente ou digite um nome novo)</label>
+        <input id="mvCli" list="mvLista" placeholder="Estoque geral" autocomplete="off">
+        <datalist id="mvLista">${clis.map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+      <p class="small muted" style="margin:0">Os lotes já mapeados acompanham as bobinas. Nas próximas importações, essas bobinas continuam nesse cliente.</p>
+      <div class="err" id="mvErr"></div><button class="pri" id="mvOk">Mover</button></div>`);
+  setTimeout(() => $("mvCli") && $("mvCli").focus(), 50);
+  $("mvOk").onclick = async () => {
+    const novo = normCli($("mvCli").value);
+    if (!$("mvCli").value.trim()) return $("mvErr").textContent = "Digite o nome do cliente.";
+    const linhas = E.sistema.filter(x => x.origem !== "manual" || E.sel.has(x.bobina))
+      .map(x => [x.bobina, x.inspecao, E.sel.has(x.bobina) ? novo : x.cliente, x.saldo_kg, x.produto]);
+    $("mvOk").disabled = true; $("mvOk").textContent = "Movendo…";
+    try {
+      await api("importarSistema", {linhas});
+      const n = E.sel.size; E.sel.clear(); E.fCliente = ""; E.abertos.add("c:" + novo); LS.set("abertos", [...E.abertos]);
+      fecharModal(); await sincronizar(false); toast(`${n} bobina(s) movida(s) para ${novo}`);
+    } catch (e) { $("mvErr").textContent = e.message; $("mvOk").disabled = false; $("mvOk").textContent = "Mover"; }
+  };
 }
 
 function filtrarLotes(ls) { return E.fPessoa ? ls.filter(l => l.mapeado_por === E.fPessoa) : ls; }
@@ -820,7 +864,7 @@ function renderClientes(C) {
         <span style="width:120px" class="hide-sm"><span class="barra" style="margin:0"><i style="width:${p}%"></i></span></span>
         <b class="small">${p}%</b></div>
       ${aberto ? `<div class="tbl-wrap"><table>
-        <thead><tr><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+        <thead><tr><th style="width:28px"><input type="checkbox" class="ck" data-selcli="${esc(cli)}" title="Selecionar todas" ${lista.length && lista.every(b => E.sel.has(b.bobina)) ? "checked" : ""}></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
         <tbody>${lista.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : ""}
     </div>`;
   }).join("");
@@ -835,6 +879,7 @@ function linhaBobina(b) {
   const aberto = E.abertos.has(kB) || (E.fBusca && b.bobina === E.fBusca);
   const quem = [...new Set(ls.map(l => l.mapeado_por))];
   return `<tr class="bob ${aberto ? "aberto" : ""}" data-k="${esc(kB)}">
+    <td style="width:28px"><input type="checkbox" class="ck" data-sel="${esc(b.bobina)}" ${E.sel.has(b.bobina) ? "checked" : ""}></td>
     <td style="width:22px"><span class="seta">${ls.length ? "▶" : ""}</span></td>
     <td class="mono">${esc(b.bobina)}${b.manual ? ' <span class="badge b-info">manual</span>' : ""}</td>
     <td class="hide-sm muted">${esc(b.inspecao || "—")}</td>
@@ -843,7 +888,7 @@ function linhaBobina(b) {
     <td class="num">${ls.length ? fmtT(ls.reduce((t, l) => t + num(l.peso_kg), 0)) : "—"}</td>
     <td title="${esc(STATUS[b.status][1])}">${STATUS[b.status][0]}</td>
     <td class="hide-sm">${quem.map(avatar).join(" ")}</td></tr>
-    ${aberto && ls.length ? `<tr class="lotes-row"><td colspan="8">${tabelaLotes(ls)}</td></tr>` : ""}`;
+    ${aberto && ls.length ? `<tr class="lotes-row"><td colspan="9">${tabelaLotes(ls)}</td></tr>` : ""}`;
 }
 
 function tabelaLotes(ls, mostrarBobina = false) {
@@ -862,6 +907,10 @@ function tabelaLotes(ls, mostrarBobina = false) {
 }
 
 function ligarAcoesLotes(raiz) {
+  raiz.querySelectorAll("[data-sel]").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => { c.checked ? E.sel.add(c.dataset.sel) : E.sel.delete(c.dataset.sel); renderPainel(); }; });
+  raiz.querySelectorAll("[data-selcli]").forEach(c => { c.onclick = e => e.stopPropagation(); c.onchange = () => {
+    const bs = E.sistema.filter(x => normCli(x.cliente) === c.dataset.selcli).map(x => x.bobina);
+    bs.forEach(b => c.checked ? E.sel.add(b) : E.sel.delete(b)); renderPainel(); }; });
   raiz.querySelectorAll("tr.bob[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
   raiz.querySelectorAll("[data-foto]").forEach(b => b.onclick = e => { e.stopPropagation(); abrirFoto(b.dataset.foto); });
   raiz.querySelectorAll("[data-edit]").forEach(b => b.onclick = e => { e.stopPropagation(); editarLote(b.dataset.edit); });
@@ -884,7 +933,7 @@ function renderPendencias(C, nDup) {
     </div>
     <div class="sec card">
       <h3>Achadas no físico, mas com saldo zero no sistema <span class="badge b-warn">${zero.length}</span></h3>
-      ${zero.length ? `<div class="tbl-wrap"><table><thead><tr><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+      ${zero.length ? `<div class="tbl-wrap"><table><thead><tr><th></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
         <tbody>${zero.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : '<div class="muted small">Nenhuma.</div>'}
     </div>
     <div class="sec card">
@@ -966,7 +1015,7 @@ function adicionarBobina(bob, cli) {
       <div class="campo"><label>Inspeção (opcional)</label><input id="aIns" inputmode="numeric"></div>
       <div class="campo"><label>Saldo em kg (deixe 0 se não souber)</label><input id="aSaldo" inputmode="numeric" value="0"></div>
       <div class="err" id="aErr"></div><button class="pri" id="aOk">Adicionar</button></div>`);
-  if (!bob) setTimeout(() => $("aBob").focus(), 50);
+  if (!bob) setTimeout(() => $("aBob") && $("aBob").focus(), 50);
   $("aOk").onclick = async () => {
     const b = {bobina: soDig($("aBob").value), cliente: normCli($("aCli").value), inspecao: soDig($("aIns").value), saldo_kg: soDig($("aSaldo").value) || "0", produto: ""};
     if (!b.bobina) return $("aErr").textContent = "Informe o número da bobina.";
@@ -1027,7 +1076,10 @@ async function lerPlanilha(e) {
       <button class="pri" id="iOk" style="margin-top:12px">Importar</button>`;
     $("iOk").onclick = async () => {
       const sel = new Set([...$("iPrev").querySelectorAll("input:checked")].map(x => ord[+x.value][0]));
-      const linhas = dados.filter(d => sel.has(d.cliente)).map(d => [d.bobina, d.inspecao, d.cliente, String(Math.round(d.saldo * 1000) / 1000), d.produto]);
+      const nomesArq = new Set(dados.map(d => d.cliente));
+      const atual = new Map(E.sistema.map(x => [x.bobina, normCli(x.cliente)]));
+      const cliDe = d => atual.has(d.bobina) && !nomesArq.has(atual.get(d.bobina)) ? atual.get(d.bobina) : d.cliente;
+      const linhas = dados.filter(d => sel.has(d.cliente)).map(d => [d.bobina, d.inspecao, cliDe(d), String(Math.round(d.saldo * 1000) / 1000), d.produto]);
       if (!linhas.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
       $("iOk").disabled = true; $("iOk").textContent = "Importando…";
       try { const r = await api("importarSistema", {linhas}); fecharModal(); await sincronizar(false); toast(`${r.total} bobinas carregadas`); }
