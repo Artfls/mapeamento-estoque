@@ -675,7 +675,7 @@ function calcular() {
     const achado = ls.reduce((t, l) => t + num(l.peso_kg), 0), sal = Math.max(0, saldo);
     const resolvido = Math.min(achado, sal), falta = Math.max(0, sal - achado), exced = Math.max(0, achado - sal);
     // Excedente: qualquer quilo acima do saldo. Resolvida: falta até 500 kg.
-    const status = exced > 0 ? "exced" : !ls.length ? (sal > 0 ? "nao" : "vazia") : falta <= LIM_RESOLVIDA ? "ok" : "parcial";
+    const status = exced > 0 || (ls.length && sal <= 0) ? "exced" : !ls.length ? (sal > 0 ? "nao" : "vazia") : falta <= LIM_RESOLVIDA ? "ok" : "parcial";
     return {achado, resolvido, falta, exced,
       bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), ...splitCli(s.cliente), saldo, produto: prodLimpo(s.produto),
       manual: ehManual(s), movido: ehMovido(s), lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
@@ -932,7 +932,7 @@ const STATUS = {
   ok: ['<span class="badge b-ok">Resolvida</span>', "Resolvida (falta até 500 kg)"],
   parcial: ['<span class="badge b-warn">Parcial</span>', "Parcial (falta mais de 500 kg)"],
   nao: ['<span class="badge b-bad">Não achada</span>', "Não achada"],
-  exced: ['<span class="badge b-exc">Excedente</span>', "Excedente (achado acima do saldo)"],
+  exced: ['<span class="badge b-exc">Excedente</span>', "Excedente (achado acima do saldo, ou bobina sem saldo achada no físico)"],
   vazia: ['<span class="badge b-mut">Sem saldo</span>', "Sem saldo e sem lote"]
 };
 const LIM_RESOLVIDA = 500;
@@ -946,9 +946,10 @@ function filtrarLotes(ls) { return ls; }
 
 // Soma por status, a partir de uma lista de bobinas calculadas
 function somar(bs) {
-  const r = {saldo: 0, resolvido: 0, faltaParc: 0, faltaNao: 0, exced: 0, n: {ok: 0, parcial: 0, nao: 0, exced: 0}};
+  const r = {saldo: 0, resolvido: 0, faltaParc: 0, faltaNao: 0, exced: 0, n: {ok: 0, parcial: 0, nao: 0, exced: 0}, cob: {ok: 0, parcial: 0, exced: 0}};
   bs.forEach(b => {
     r.saldo += b.saldo; r.resolvido += b.resolvido; r.exced += b.exced;
+    if (r.cob[b.status] !== undefined) r.cob[b.status] += b.resolvido;
     if (b.status === "nao") r.faltaNao += b.falta; else r.faltaParc += b.falta;
     if (r.n[b.status] !== undefined) r.n[b.status]++;
   });
@@ -966,10 +967,10 @@ function rosca(r, tam = 168) {
     ac += len; return el;
   }).join("");
   const pct = Math.floor(r.pct);
-  return `<svg viewBox="0 0 160 160" width="${tam}" height="${tam}" role="img" aria-label="${pct}% do saldo resolvido">
+  return `<svg viewBox="0 0 160 160" width="${tam}" height="${tam}" role="img" aria-label="${pct}% do saldo coberto">
     <circle r="${R}" cx="80" cy="80" fill="none" stroke="var(--card2)" stroke-width="20"/>${arcs}
     <text x="80" y="80" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)">${pct}%</text>
-    <text x="80" y="102" text-anchor="middle" font-size="11" fill="var(--ink2)">resolvido</text></svg>`;
+    <text x="80" y="102" text-anchor="middle" font-size="11" fill="var(--ink2)">do saldo coberto</text></svg>`;
 }
 const barraEmp = r => { const t = r.saldo || 1;
   return `<div class="emp"><i style="width:${r.resolvido / t * 100}%;background:var(--ok)"></i><i style="width:${r.faltaParc / t * 100}%;background:var(--warn)"></i><i style="width:${r.faltaNao / t * 100}%;background:var(--bad)"></i></div>`; };
@@ -988,7 +989,7 @@ function renderPainel() {
   const foraG = E.fGrupo ? [] : C.fora;
   const nDup = C.lotes.filter(l => l._dup).length;
   const adef = C.bobinas.filter(b => b.unidade === A_DEFINIR && b.status !== "vazia");
-  const nPend = C.fora.length + adef.length + nDup + (E.dupSis ? 1 : 0);
+  const nPend = C.fora.length + adef.length + nDup + (E.dupSis ? 1 : 0) + C.lotes.filter(l => !(num(l.peso_kg) > 0)).length;
   $("nPend").textContent = nPend || "";
   document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x.dataset.a === E.aba));
   $("abaResumo").classList.toggle("hidden", E.aba !== "resumo");
@@ -1013,11 +1014,11 @@ function renderResumo(C, bs, fora) {
     <div class="card hero">
       <div class="hero-g">${rosca(r)}</div>
       <div class="hero-t">
-        <div class="l">Saldo resolvido</div>
+        <div class="l">Saldo coberto <span style="text-transform:none;letter-spacing:0">(achado dentro do saldo)</span></div>
         <div class="v">${t1(r.resolvido)} <span>de ${t1(r.saldo)}</span></div>
         <div class="falta">Faltam <b>${t1(r.falta)}</b> para zerar</div>
         <div class="leg">
-          <div><i style="background:var(--ok)"></i>Resolvido<b>${t1(r.resolvido)}</b><span>${r.n.ok} bobina(s) resolvida(s)</span></div>
+          <div><i style="background:var(--ok)"></i>Coberto<b>${t1(r.resolvido)}</b><span>${t1(r.cob.ok)} nas ${r.n.ok} resolvidas · ${t1(r.cob.parcial)} nas parciais · ${t1(r.cob.exced)} nas excedentes</span></div>
           <div><i style="background:var(--warn)"></i>Falta nas parciais<b>${t1(r.faltaParc)}</b><span>${r.n.parcial} bobina(s)</span></div>
           <div><i style="background:var(--bad)"></i>Falta nas não achadas<b>${t1(r.faltaNao)}</b><span>${r.n.nao} bobina(s)</span></div>
         </div>
@@ -1035,7 +1036,7 @@ function renderResumo(C, bs, fora) {
     <div class="card sec">
       <h3>Por unidade</h3>
       ${[...unids.entries()].sort((a, b) => (a[0].includes(A_DEFINIR)) - (b[0].includes(A_DEFINIR)) || a[0].localeCompare(b[0])).map(([u, lista]) => { const ru = somar(lista);
-        return `<div class="uni-r" data-uni="${esc(lista[0].unidade)}" data-grp="${esc(lista[0].grupo)}"><div class="uni-t"><b>${esc(u)}</b><span class="muted small">${t1(ru.resolvido)} de ${t1(ru.saldo)} · faltam ${t1(ru.falta)}</span><b class="pct">${Math.floor(ru.pct)}%</b></div>${barraEmp(ru)}</div>`; }).join("")}
+        return `<div class="uni-r" data-uni="${esc(lista[0].unidade)}" data-grp="${esc(lista[0].grupo)}"><div class="uni-t"><b>${esc(u)}</b><span class="muted small">${t1(ru.resolvido)} cobertas de ${t1(ru.saldo)} · faltam ${t1(ru.falta)}</span><b class="pct">${Math.floor(ru.pct)}%</b></div>${barraEmp(ru)}</div>`; }).join("")}
     </div>
     ${pessoas.length ? `<div class="card sec"><h3>Quem mapeou</h3><div class="pessoas">${pessoas.map(p =>
       `<span class="chip">${avatar(p.nome)}<span><b>${esc(p.nome)}</b> · ${fmtT(p.peso)} · ${p.lotes} lançamento(s)</span></span>`).join("")}</div></div>` : ""}`;
@@ -1074,7 +1075,7 @@ function cardBobina(b) {
   const pct = b.saldo ? Math.min(100, b.resolvido / b.saldo * 100) : 100;
   const corB = {ok: "var(--ok)", parcial: "var(--warn)", nao: "var(--bad)", exced: "var(--exc)"}[b.status] || "var(--ink3)";
   const onde = b.fora ? "fora do sistema" : [b.grupo, b.unidade].filter(Boolean).join(" · ");
-  const terc = b.status === "exced" ? `<span>Excedente <b class="exc-v">+${fmtT(b.exced)}</b></span>` : `<span>Falta <b style="color:${b.falta > LIM_RESOLVIDA ? corB : "var(--ok)"}">${fmtT(b.falta)}</b></span>`;
+  const terc = b.status === "exced" ? (b.exced > 0 ? `<span>Excedente <b class="exc-v">+${fmtT(b.exced)}</b></span>` : `<span class="exc-v">Sem saldo no sistema</span>`) : `<span>Falta <b style="color:${b.falta > LIM_RESOLVIDA ? corB : "var(--ok)"}">${fmtT(b.falta)}</b></span>`;
   return `<div class="card bcard ${ab ? "aberto" : ""}" style="border-left:3px solid ${corB}">
     <div class="bc-h" data-k="${esc(k)}">
       <div class="bc-top"><b class="mono bc-n">${esc(b.bobina)}</b><span class="muted small">${esc(onde)}</span>
@@ -1098,7 +1099,7 @@ function linhaLanc(l) {
   return `<div class="lanc">
     <span class="badge b-mut lt-tipo">${esc(l.tipo)}</span>
     <span class="lanc-d">${esc(dimTexto(l))}${l._dup ? ' <span class="badge b-warn" title="Mesma medida e peso de outro lançamento">possível duplicado</span>' : ""}</span>
-    <b class="lanc-p">${fmtT(num(l.peso_kg))}</b>
+    <b class="lanc-p">${num(l.peso_kg) > 0 ? fmtT(num(l.peso_kg)) : '<span class="badge b-warn">sem peso</span>'}</b>
     <span class="lanc-loc small">${o.loc ? "📍 " + esc(o.loc) : ""}${o.desc ? ` <span title="${esc(o.desc)}" style="cursor:help">💬</span>` : ""}</span>
     <span class="lanc-q small muted">${avatar(l.mapeado_por)} ${esc(dataHora(l.criado_em))}</span>
     <span class="acoes">${(l.foto_id || l._local) ? `<button data-foto="${esc(l.id)}" title="Ver foto">📷</button>` : ""}<button data-edit="${esc(l.id)}" title="Editar">✏️</button><button data-del="${esc(l.id)}" title="Excluir">🗑</button></span>
@@ -1119,7 +1120,11 @@ function renderSelbar() { $("selbar").classList.add("hidden"); document.body.cla
 
 function renderPendencias(C, adef, nDup) {
   const dups = C.lotes.filter(l => l._dup);
+  const semPeso = C.lotes.filter(l => !(num(l.peso_kg) > 0));
   $("abaPend").innerHTML = `
+    <div class="sec"><h3>Lançamentos sem peso <span class="badge b-warn">${semPeso.length}</span></h3>
+      <p class="small muted">Lançados com peso 0: não somam no saldo coberto. Quando souber o peso, corrija no ✏️.</p>
+      ${semPeso.length ? `<div class="card" style="padding:6px 12px">${semPeso.map(l => `<div class="small muted" style="margin-top:6px">Bobina <b class="mono">${esc(l.bobina)}</b></div>` + linhaLanc(l)).join("")}</div>` : '<div class="muted small">Nenhum.</div>'}</div>`+`
     ${E.dupSis ? `<div class="aviso">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup2">Corrigir agora</button></div>` : ""}
     <div class="sec"><h3>Lançamentos em bobina fora do sistema <span class="badge b-bad">${C.fora.length}</span></h3>
       <p class="small muted">A bobina não está na planilha do sistema. Corrija o número no ✏️ do lançamento, ou cadastre a bobina.</p>
