@@ -980,6 +980,7 @@ function renderClientes(C) {
   if (E.fStatus === "nao") bs = bs.filter(b => b.status === "falta");
   if (E.fPessoa) bs = bs.filter(b => filtrarLotes(b.lotes).length);
   if (E.fCliente) bs = bs.filter(b => b.grupo === E.fCliente);
+  bs = bs.filter(b => b.status !== "vazia"); // sem saldo e sem lote: não interessa ao mapeamento
 
   if (!E.sistema.length) {
     $("listaClientes").innerHTML = `<div class="card vazio">Nenhuma bobina do sistema carregada ainda.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button>
