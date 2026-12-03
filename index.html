@@ -917,8 +917,7 @@ function abrirFoto(id) {
   modal(`<div class="topo"><h3>Lote ${esc(l.bobina)}.${l._seq} · ${esc(l.tipo)} · ${esc(dimTexto(l))} · ${fmtT(num(l.peso_kg))}</h3><button onclick="fecharModal()">Fechar ✕</button></div>
     <img src="${esc(src)}" alt="Foto do lote" onerror="this.onerror=null;this.src='https://lh3.googleusercontent.com/d/${esc(l.foto_id)}=w1600'">
     <p class="small muted" style="margin:10px 0 0">${avatar(l.mapeado_por)} ${esc(l.mapeado_por)} · ${esc(dataHora(l.criado_em))}
-      ${s ? ` · ${esc(normCli(s.cliente))}${s.inspecao ? " · inspeção " + esc(s.inspecao) : ""}` : ' · <span class="badge b-bad">bobina fora do sistema</span>'}
-      ${l.foto_id && !l.foto_id.startsWith("demo:") ? ` · <a href="https://drive.google.com/file/d/${esc(l.foto_id)}/view" target="_blank" rel="noopener">abrir no Drive</a>` : ""}</p>`);
+      ${s ? ` · ${esc(normCli(s.cliente))}${s.inspecao ? " · inspeção " + esc(s.inspecao) : ""}` : ' · <span class="badge b-bad">bobina fora do sistema</span>'}</p>`);
 }
 
 function editarLote(id) {
@@ -1050,13 +1049,12 @@ function exportar() {
     return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
       "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
       "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)), "Saldo da bobina no sistema (t)": s ? t3(num(s.saldo_kg)) : "",
-      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Observação": l.obs,
-      "Foto": l.foto_id && !l.foto_id.startsWith("demo:") ? `https://drive.google.com/file/d/${l.foto_id}/view` : ""}; })
+      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Observação": l.obs}; })
     .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Cliente.localeCompare(b.Cliente) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
   const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
   const wb = XLSX.utils.book_new();
   const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
-  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 13, 20, 50]);
+  add(lot, "Lotes mapeados", [11, 10, 26, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 24]);
   add(bob, "Bobinas x sistema", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
