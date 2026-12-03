@@ -158,6 +158,7 @@ tr.lotes-row>td{background:#f7f8fa;padding:0 10px 10px 34px}
   </header>
   <div class="menu hidden" id="menu">
     <button data-m="importar">Importar planilha do sistema</button>
+    <button data-m="bobina">Adicionar bobina manualmente</button>
     <button data-m="exportar">Exportar para Excel</button>
     <button data-m="atualizar">Atualizar agora</button>
     <button data-m="nome">Trocar meu nome</button>
@@ -517,7 +518,7 @@ document.addEventListener("click", () => $("menu").classList.add("hidden"));
 $("menu").onclick = e => {
   const m = e.target.dataset.m; if (!m) return;
   $("menu").classList.add("hidden");
-  ({importar: abrirImportar, exportar: exportar, atualizar: () => { sincronizar(false); processarFila(); },
+  ({importar: abrirImportar, bobina: () => adicionarBobina("", cliPadrao()), exportar: exportar, atualizar: () => { sincronizar(false); processarFila(); },
     nome: trocarNome, novo: novoMapeamento, sair: () => { if (confirm("Sair deste aparelho? Será preciso digitar o código de novo.")) sair(); }})[m]();
 };
 
@@ -794,8 +795,6 @@ function renderPendencias(C, nDup) {
   const zero = C.bobinas.filter(b => b.status === "zero");
   const falta = C.bobinas.filter(b => b.status === "falta");
   const dups = C.lotes.filter(l => l._dup);
-  const cliPadrao = (() => { const m = new Map(); E.sistema.forEach(s => m.set(normCli(s.cliente), (m.get(normCli(s.cliente)) || 0) + 1));
-    return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; })();
 
   $("abaPend").innerHTML = `
     <div class="sec card">
@@ -803,7 +802,7 @@ function renderPendencias(C, nDup) {
       <p class="small muted">Existem no físico, mas a bobina não está na planilha do sistema. Corrija o número se foi erro de digitação, ou adicione a bobina manualmente.</p>
       ${C.fora.length ? C.fora.map(f => `<div style="margin-bottom:12px">
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">Bobina ${esc(f.bobina)}</b>
-          <button data-add="${esc(f.bobina)}" data-cli="${esc(cliPadrao)}">+ Adicionar ao sistema</button></div>
+          <button data-add="${esc(f.bobina)}" data-cli="${esc(cliPadrao())}">+ Adicionar ao sistema</button></div>
         ${tabelaLotes(filtrarLotes(f.lotes))}</div>`).join("") : '<div class="muted small">Nenhum. 👍</div>'}
     </div>
     <div class="sec card">
@@ -876,19 +875,29 @@ async function excluirLote(id) {
   catch (e) { toast(e.message); }
 }
 
+function cliPadrao() {
+  const m = new Map(); E.sistema.forEach(s => m.set(normCli(s.cliente), (m.get(normCli(s.cliente)) || 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+}
+
 function adicionarBobina(bob, cli) {
-  modal(`<div class="topo"><h3>Adicionar bobina ${esc(bob)} ao sistema</h3><button onclick="fecharModal()">✕</button></div>
+  modal(`<div class="topo"><h3>${bob ? "Adicionar bobina " + esc(bob) + " ao sistema" : "Adicionar bobina manualmente"}</h3><button onclick="fecharModal()">✕</button></div>
     <p class="small muted">Ela fica marcada como "manual" e é mantida mesmo se você importar a planilha de novo.</p>
     <div class="form">
-      <div class="campo"><label>Cliente</label><input id="aCli" value="${esc(cli)}"></div>
+      <div class="campo ${bob ? "hidden" : ""}"><label>Número da bobina</label><input id="aBob" inputmode="numeric" value="${esc(bob)}" placeholder="132709"></div>
+      <div class="campo"><label>Cliente</label><input id="aCli" value="${esc(cli)}" list="aCliLista">
+        <datalist id="aCliLista">${[...new Set(E.sistema.map(s => normCli(s.cliente)))].map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
       <div class="campo"><label>Inspeção (opcional)</label><input id="aIns" inputmode="numeric"></div>
       <div class="campo"><label>Saldo em kg (deixe 0 se não souber)</label><input id="aSaldo" inputmode="numeric" value="0"></div>
       <div class="err" id="aErr"></div><button class="pri" id="aOk">Adicionar</button></div>`);
+  if (!bob) setTimeout(() => $("aBob").focus(), 50);
   $("aOk").onclick = async () => {
-    const b = {bobina: bob, cliente: $("aCli").value.trim(), inspecao: soDig($("aIns").value), saldo_kg: soDig($("aSaldo").value) || "0", produto: ""};
-    if (!b.cliente) return $("aErr").textContent = "Informe o cliente.";
+    const b = {bobina: soDig($("aBob").value), cliente: normCli($("aCli").value), inspecao: soDig($("aIns").value), saldo_kg: soDig($("aSaldo").value) || "0", produto: ""};
+    if (!b.bobina) return $("aErr").textContent = "Informe o número da bobina.";
+    if (E.sistema.some(s => s.bobina === b.bobina)) return $("aErr").textContent = `A bobina ${b.bobina} já está no sistema.`;
+    if (!$("aCli").value.trim()) return $("aErr").textContent = "Informe o cliente.";
     $("aOk").disabled = true;
-    try { await api("adicionarBobina", {bobina: b}); fecharModal(); await sincronizar(false); toast("Bobina adicionada"); }
+    try { await api("adicionarBobina", {bobina: b}); fecharModal(); await sincronizar(false); toast(`Bobina ${b.bobina} adicionada`); }
     catch (e) { $("aErr").textContent = e.message; $("aOk").disabled = false; }
   };
 }
