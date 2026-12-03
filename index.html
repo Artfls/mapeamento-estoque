@@ -233,7 +233,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
           <label for="cBob">Bobina</label>
           <input id="cBob" inputmode="numeric" autocomplete="off" placeholder="132709">
           <div class="sug" id="cSug"></div>
-          <div class="campo hidden" id="cCliBox" style="margin-top:6px"><label for="cCli">Cliente desta bobina <span class="muted tiny">(opcional: vazio = vai para Pendências)</span></label>
+          <div class="campo hidden" id="cCliBox" style="margin-top:6px"><label for="cCli" id="cCliLbl">Cliente desta bobina</label>
             <input id="cCli" list="cCliLista" autocomplete="off" placeholder="Estoque geral"><datalist id="cCliLista"></datalist></div>
         </div>
 
@@ -324,6 +324,24 @@ const hora = s => String(s || "").slice(11, 16);
 const dataHora = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s; };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const fotoUrl = id => id.startsWith("demo:") ? DEMO_FOTOS.get(id) || "" : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+// Marcas guardadas no campo "produto" da lista do sistema (não aparecem na tela)
+const MK_MOV = " [movido]", MK_MAN = " [manual]";
+const prodLimpo = p => String(p || "").split(MK_MOV).join("").split(MK_MAN).join("").trim();
+const ehMovido = s => String(s.produto || "").includes(MK_MOV);
+const ehManual = s => s.origem === "manual" || String(s.produto || "").includes(MK_MAN);
+const linhaSis = (s, cli, movido) => [s.bobina, s.inspecao || "", normCli(cli), String(s.saldo_kg || "0"),
+  prodLimpo(s.produto) + (ehManual(s) ? MK_MAN : "") + (movido ? MK_MOV : "")];
+
+// Muda o cliente de bobinas já cadastradas. Busca a lista mais recente antes, para não desfazer mudanças de outra pessoa.
+async function moverNoSistema(bobs, novo) {
+  const d = await api("dados"); E.sistema = d.sistema;
+  novo = normCli(novo);
+  const linhas = E.sistema.filter(s => s.origem !== "manual" || bobs.has(s.bobina))
+    .map(s => bobs.has(s.bobina) ? linhaSis(s, novo, true) : linhaSis(s, s.cliente, ehMovido(s)));
+  await api("importarSistema", {linhas});
+  E.sistema.forEach(s => { if (bobs.has(s.bobina)) { const l = linhaSis(s, novo, true); s.cliente = novo; s.produto = l[4]; s.origem = "sistema"; } });
+}
+
 const SEP_LOC = " — ";
 function lerObs(obs) {
   const t = String(obs || "");
@@ -446,6 +464,7 @@ async function processarFila() {
           await api("adicionarBobina", {bobina: {bobina: l.bobina, cliente: l._novoCliente, inspecao: "", saldo_kg: "0", produto: ""}});
           E.sistema.push({bobina: l.bobina, inspecao: "", cliente: l._novoCliente, saldo_kg: "0", produto: "", origem: "manual"});
         }
+        if (l._moverPara) await moverNoSistema(new Set([l.bobina]), l._moverPara);
         await api("salvarLote", {lote: l});
         await Fila.del(l.id);
         E.fila.shift();
@@ -523,8 +542,8 @@ function calcular() {
     const saldo = num(s.saldo_kg);
     let status = ls.length ? (saldo <= 0 ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
     return {
-      bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), saldo, produto: s.produto,
-      manual: s.origem === "manual", lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
+      bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), saldo, produto: prodLimpo(s.produto),
+      manual: ehManual(s), movido: ehMovido(s), lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
     };
   });
   const fora = [];
@@ -671,8 +690,14 @@ function sugerir() {
   if (!v) { el.innerHTML = ""; $("cCliBox").classList.add("hidden"); return; }
   const exato = E.sistema.find(s => s.bobina === v);
   if (exato) {
-    el.innerHTML = `<div class="b-ok">✓ ${esc(normCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</div>`;
-    $("cCliBox").classList.add("hidden");
+    el.innerHTML = `<div class="b-ok" style="display:flex;align-items:center;gap:8px">✓ <span style="flex:1">${esc(normCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</span>
+      <button class="link" id="cTroca" style="padding:2px 4px;font-size:13px">${E.troca === v ? "manter" : "outro cliente?"}</button></div>`;
+    $("cTroca").onclick = () => { E.troca = E.troca === v ? "" : v; $("cCli").value = ""; sugerir(); if (E.troca) $("cCli").focus(); };
+    if (E.troca === v) {
+      $("cCliLbl").textContent = "Mover esta bobina para o cliente:";
+      $("cCliLista").innerHTML = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort().map(c => `<option value="${esc(c)}">`).join("");
+      $("cCliBox").classList.remove("hidden");
+    } else $("cCliBox").classList.add("hidden");
     return;
   }
   const ops = E.sistema.filter(s => s.bobina.startsWith(v)).slice(0, 4);
@@ -683,11 +708,12 @@ function sugerir() {
   } else {
     el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Escolha um cliente abaixo ou deixe vazio para ir para Pendências.</div>`;
     $("cCliLista").innerHTML = [...new Set(E.sistema.map(s => normCli(s.cliente)))].sort().map(c => `<option value="${esc(c)}">`).join("");
+    $("cCliLbl").innerHTML = 'Cliente desta bobina <span class="muted tiny">(opcional: vazio = vai para Pendências)</span>';
     if (!$("cCli").value) $("cCli").value = LS.get("ultCli", "");
     $("cCliBox").classList.remove("hidden");
   }
 }
-$("cBob").addEventListener("input", () => { sugerir(); $("cErr").textContent = ""; });
+$("cBob").addEventListener("input", () => { if (E.troca && E.troca !== soDig($("cBob").value)) E.troca = ""; sugerir(); $("cErr").textContent = ""; });
 $("cBob").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("cEsp").focus(); } });
 
 $("btnSalvar").onclick = async () => {
@@ -708,11 +734,14 @@ $("btnSalvar").onclick = async () => {
     espessura: esp, largura: lar, comprimento: com, peso_kg: peso, foto: E.foto,
     obs: montarObs($("cLoc").value.trim(), $("cDesc").value.trim())};
   if (temCli) { lote._novoCliente = novoCli; LS.set("ultCli", $("cCli").value.trim()); }
+  const atualB = E.sistema.find(x => x.bobina === bob);
+  if (atualB && E.troca === bob && $("cCli").value.trim() && normCli($("cCli").value) !== normCli(atualB.cliente)) lote._moverPara = normCli($("cCli").value);
   LS.set("ultLoc", $("cLoc").value.trim());
   await Fila.add(lote);
   E.fila.push(lote);
   limparFoto();
   $("cLar").value = ""; $("cCom").value = ""; $("cPeso").value = ""; $("cDesc").value = "";
+  if (lote._moverPara) { const a = E.sistema.find(x => x.bobina === bob); if (a) a.cliente = lote._moverPara; E.troca = ""; $("cCli").value = ""; sugerir(); }
   atualizarAjuda(); renderSync(); renderColeta();
   toast(`Lote da bobina ${bob} salvo ✓`);
   if (navigator.vibrate) navigator.vibrate(40);
@@ -856,11 +885,9 @@ function abrirMover() {
   $("mvOk").onclick = async () => {
     const novo = normCli($("mvCli").value);
     if (!$("mvCli").value.trim()) return $("mvErr").textContent = "Digite o nome do cliente.";
-    const linhas = E.sistema.filter(x => x.origem !== "manual" || E.sel.has(x.bobina))
-      .map(x => [x.bobina, x.inspecao, E.sel.has(x.bobina) ? novo : x.cliente, x.saldo_kg, x.produto]);
     $("mvOk").disabled = true; $("mvOk").textContent = "Movendo…";
     try {
-      await api("importarSistema", {linhas});
+      await moverNoSistema(new Set(E.sel), novo);
       const n = E.sel.size; E.sel.clear(); E.fCliente = ""; E.abertos.add("c:" + novo); LS.set("abertos", [...E.abertos]);
       fecharModal(); await sincronizar(false); toast(`${n} bobina(s) movida(s) para ${novo}`);
     } catch (e) { $("mvErr").textContent = e.message; $("mvOk").disabled = false; $("mvOk").textContent = "Mover"; }
@@ -917,7 +944,7 @@ function linhaBobina(b) {
   return `<tr class="bob ${aberto ? "aberto" : ""}" data-k="${esc(kB)}">
     <td style="width:28px"><input type="checkbox" class="ck" data-sel="${esc(b.bobina)}" ${E.sel.has(b.bobina) ? "checked" : ""}></td>
     <td style="width:22px"><span class="seta">${ls.length ? "▶" : ""}</span></td>
-    <td class="mono">${esc(b.bobina)}${b.manual ? ' <span class="badge b-info">manual</span>' : ""}</td>
+    <td class="mono">${esc(b.bobina)}${b.manual ? ' <span class="badge b-info">manual</span>' : ""}${b.movido ? ' <span class="badge b-info" title="Cliente alterado no app">movida</span>' : ""}</td>
     <td class="hide-sm muted">${esc(b.inspecao || "—")}</td>
     <td class="num">${fmtT(b.saldo)}</td>
     <td class="num">${ls.length || "—"}</td>
@@ -1116,9 +1143,16 @@ async function lerPlanilha(e) {
     $("iOk").onclick = async () => {
       const sel = new Set([...$("iPrev").querySelectorAll("input:checked")].map(x => ord[+x.value][0]));
       const nomesArq = new Set(dados.map(d => d.cliente));
+      const atualS = new Map(E.sistema.map(x => [x.bobina, x]));
       const atual = new Map(E.sistema.map(x => [x.bobina, normCli(x.cliente)]));
       const cliDe = d => atual.has(d.bobina) && !nomesArq.has(atual.get(d.bobina)) ? atual.get(d.bobina) : d.cliente;
-      const linhas = dados.filter(d => sel.has(d.cliente)).map(d => [d.bobina, d.inspecao, cliDe(d), String(Math.round(d.saldo * 1000) / 1000), d.produto]);
+      const noArq = new Set(dados.map(d => d.bobina));
+      const linhas = dados.filter(d => sel.has(d.cliente) || (atualS.has(d.bobina) && ehMovido(atualS.get(d.bobina)))).map(d => {
+        const a = atualS.get(d.bobina), mov = a && ehMovido(a);
+        return [d.bobina, d.inspecao, mov ? normCli(a.cliente) : cliDe(d), String(Math.round(d.saldo * 1000) / 1000),
+          d.produto + (a && ehManual(a) && a.origem !== "manual" ? MK_MAN : "") + (mov ? MK_MOV : "")];
+      }).concat(E.sistema.filter(x => x.origem !== "manual" && String(x.produto || "").includes(MK_MAN) && !noArq.has(x.bobina))
+        .map(x => linhaSis(x, x.cliente, ehMovido(x))));
       if (!linhas.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
       $("iOk").disabled = true; $("iOk").textContent = "Importando…";
       try { const r = await api("importarSistema", {linhas}); fecharModal(); await sincronizar(false); toast(`${r.total} bobinas carregadas`); }
