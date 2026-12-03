@@ -1151,36 +1151,65 @@ async function lerPlanilha(e) {
     const iST = col(h => h === "saldo (tn)");
     const iI = col(h => /inspec/.test(h));
     const iP = col(h => /nome produto/.test(h), h => /produto/.test(h) && !/cod/.test(h));
-    if (iC < 0 || (iS < 0 && iST < 0)) throw new Error("Não achei as colunas de cliente e saldo.");
     const bobTxt = v => typeof v === "number" ? String(Math.round(v)) : soDig(v);
-    const saldoKg = r => iS >= 0 ? num(r[iS]) : num(r[iST]) * 1000;
-    const dados = rows.slice(hi + 1).map(r => ({
-      bobina: bobTxt(r[iB]), cliente: normCli(r[iC]), saldo: saldoKg(r),
+    const saldoKg = r => iS >= 0 ? num(r[iS]) : iST >= 0 ? num(r[iST]) * 1000 : 0;
+    const base = rows.slice(hi + 1).map(r => ({
+      bobina: bobTxt(r[iB]), clienteArq: iC >= 0 ? normCli(r[iC]) : "", saldo: saldoKg(r),
       inspecao: iI >= 0 ? String(r[iI] ?? "").trim() : "", produto: iP >= 0 ? String(r[iP] ?? "").trim() : ""
     })).filter(d => d.bobina);
-    const clientes = new Map(); dados.forEach(d => clientes.set(d.cliente, (clientes.get(d.cliente) || 0) + 1));
+    if (!base.length) throw new Error("Não achei nenhuma bobina no arquivo.");
+    const semCli = iC < 0;
+    const clientes = new Map(); base.forEach(d => clientes.set(d.clienteArq, (clientes.get(d.clienteArq) || 0) + 1));
     const ord = [...clientes.entries()].sort((a, b) => b[1] - a[1]);
-    $("iPrev").innerHTML = `<p class="small" style="margin:0 0 8px"><b>${dados.length}</b> bobinas encontradas em ${ord.length} cliente(s). Quais importar?</p>
-      <div style="display:grid;gap:6px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
-      ${ord.map(([c, n], i) => `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" style="width:auto" value="${i}" checked> ${esc(c)} <span class="muted">(${n})</span></label>`).join("")}</div>
+    $("iPrev").innerHTML = `<p class="small" style="margin:0 0 8px"><b>${base.length}</b> bobinas no arquivo${iS < 0 && iST < 0 ? ' <span class="badge b-warn">sem coluna de saldo: entra como 0</span>' : ""}.</p>
+      ${semCli ? `<div class="campo"><label>O arquivo não tem coluna de cliente. Todas as bobinas vão para:</label>
+          <div class="chips" id="iChips"></div><input id="iCli" value="${esc(listaClientes()[0] || "PROMA PROMA")}" style="margin-top:6px"></div>`
+        : `<p class="small muted" style="margin:0 0 6px">Quais clientes importar?</p>
+      <div style="display:grid;gap:6px;max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
+      ${ord.map(([c, n], i) => `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" class="iSel" style="width:auto" value="${i}" checked> ${esc(c)} <span class="muted">(${n})</span></label>`).join("")}</div>`}
+      <div style="display:grid;gap:8px;margin-top:12px;font-size:14px">
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="iModo" value="juntar" checked style="width:auto;margin-top:3px">
+          <span><b>Juntar com a lista atual</b> (recomendado)<br><span class="muted small">Adiciona as bobinas novas, atualiza saldo e inspeção das que já existem e mantém todo o resto.</span></span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="iModo" value="substituir" style="width:auto;margin-top:3px">
+          <span><b>Substituir a lista inteira</b><br><span class="muted small">A lista passa a ser só este arquivo (bobinas manuais e movidas são mantidas).</span></span></label>
+      </div>
+      <p class="small muted" style="margin:10px 0 0">Os lotes já mapeados nunca são apagados pela importação.</p>
       <button class="pri" id="iOk" style="margin-top:12px">Importar</button>`;
+    if (semCli) chipsCliente("iChips", "iCli");
     $("iOk").onclick = async () => {
-      const sel = new Set([...$("iPrev").querySelectorAll("input:checked")].map(x => ord[+x.value][0]));
-      const nomesArq = new Set(dados.map(d => d.cliente));
-      const atualS = new Map(E.sistema.map(x => [x.bobina, x]));
-      const atual = new Map(E.sistema.map(x => [x.bobina, normCli(x.cliente)]));
-      const cliDe = d => atual.has(d.bobina) && !nomesArq.has(atual.get(d.bobina)) ? atual.get(d.bobina) : d.cliente;
-      const noArq = new Set(dados.map(d => d.bobina));
-      const linhas = dados.filter(d => sel.has(d.cliente) || (atualS.has(d.bobina) && ehMovido(atualS.get(d.bobina)))).map(d => {
-        const a = atualS.get(d.bobina), mov = a && ehMovido(a);
-        return [d.bobina, d.inspecao, mov ? normCli(a.cliente) : cliDe(d), String(Math.round(d.saldo * 1000) / 1000),
-          d.produto + (a && ehManual(a) && a.origem !== "manual" ? MK_MAN : "") + (mov ? MK_MOV : "")];
-      }).concat(E.sistema.filter(x => x.origem !== "manual" && String(x.produto || "").includes(MK_MAN) && !noArq.has(x.bobina))
-        .map(x => linhaSis(x, x.cliente, ehMovido(x))));
-      if (!linhas.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
+      const modo = $("iPrev").querySelector('input[name="iModo"]:checked').value;
+      let dados;
+      if (semCli) {
+        if (!$("iCli").value.trim()) return $("iErr").textContent = "Escolha o cliente.";
+        const c = normCli($("iCli").value); dados = base.map(d => Object.assign({}, d, {cliente: c}));
+      } else {
+        const sel = new Set([...$("iPrev").querySelectorAll(".iSel:checked")].map(x => ord[+x.value][0]));
+        dados = base.filter(d => sel.has(d.clienteArq)).map(d => Object.assign({}, d, {cliente: d.clienteArq}));
+      }
+      if (!dados.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
       $("iOk").disabled = true; $("iOk").textContent = "Importando…";
-      try { const r = await api("importarSistema", {linhas}); fecharModal(); await sincronizar(false); toast(`${r.total} bobinas carregadas`); }
-      catch (err) { $("iErr").textContent = err.message; $("iOk").disabled = false; $("iOk").textContent = "Importar"; }
+      try {
+        const fresco = await api("dados"); E.sistema = fresco.sistema;
+        const atualS = new Map(E.sistema.map(x => [x.bobina, x]));
+        const vistos = new Set();
+        const linhas = [];
+        for (const d of dados) {
+          if (vistos.has(d.bobina)) continue; vistos.add(d.bobina);
+          const a = atualS.get(d.bobina);
+          const manter = a && (ehMovido(a) || ehManual(a)) && normCli(a.cliente) !== d.cliente;
+          linhas.push([d.bobina, d.inspecao || (a ? a.inspecao : ""), manter ? normCli(a.cliente) : d.cliente,
+            String(Math.round(d.saldo * 1000) / 1000),
+            (d.produto || (a ? prodLimpo(a.produto) : "")) + (a && a.origem !== "manual" && ehManual(a) ? MK_MAN : "") + (manter ? MK_MOV : "")]);
+        }
+        let novas = 0, atual = 0, mantidas = 0;
+        dados.forEach(d => atualS.has(d.bobina) ? atual++ : novas++);
+        E.sistema.filter(x => x.origem !== "manual" && !vistos.has(x.bobina)).forEach(x => {
+          if (modo === "juntar" || ehMovido(x) || ehManual(x)) { linhas.push(linhaSis(x, x.cliente, ehMovido(x))); mantidas++; }
+        });
+        await api("importarSistema", {linhas});
+        fecharModal(); await sincronizar(false);
+        toast(`${novas} nova(s), ${atual} atualizada(s)${mantidas ? `, ${mantidas} mantida(s)` : ""}`, 4500);
+      } catch (err) { $("iErr").textContent = err.message; $("iOk").disabled = false; $("iOk").textContent = "Importar"; }
     };
   } catch (err) { $("iPrev").innerHTML = ""; $("iErr").textContent = err.message || "Não foi possível ler o arquivo."; }
 }
