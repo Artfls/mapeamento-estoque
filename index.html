@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2933">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mapeamento">
+<title>Mapeamento de Estoque</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f3f4f6;--card:#fff;--ink:#1f2933;--ink2:#52606d;--ink3:#8a96a3;--line:#e1e5ea;
+  --head:#1f2933;--accent:#e8590c;--accent-bg:#fff1e8;
+  --ok:#1b7f4b;--ok-bg:#e4f5ec;--warn:#a15c00;--warn-bg:#fff4d6;--bad:#b42318;--bad-bg:#fde8e7;
+  --info:#1f5fa8;--info-bg:#e7f0fb;--r:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px}
+button:hover{border-color:#c5ccd4}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.pri:disabled{opacity:.6}
+button.link{border:0;background:none;padding:4px 6px;color:var(--info)}
+input,select{border:1px solid #cfd6dd;border-radius:8px;padding:10px 12px;background:#fff;width:100%}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.hidden{display:none !important}
+header{background:var(--head);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:20}
+header h1{font-size:16px;margin:0;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:transparent;color:#fff;border-color:#4a5562;padding:6px 10px;font-size:13px}
+#sync{font-size:12px;color:#c7d0d9;white-space:nowrap}
+.menu{position:absolute;right:12px;top:50px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);min-width:220px;padding:6px;z-index:30}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:6px}
+.menu button:hover{background:var(--bg)}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.muted{color:var(--ink2)}.small{font-size:13px}.tiny{font-size:12px}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.b-ok{background:var(--ok-bg);color:var(--ok)}.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-bad{background:var(--bad-bg);color:var(--bad)}.b-info{background:var(--info-bg);color:var(--info)}
+.b-mut{background:#eef0f3;color:var(--ink2)}
+.err{color:var(--bad);font-size:13px;min-height:18px}
+
+/* ---------- entrada ---------- */
+#telaEntrada{max-width:380px;margin:12vh auto 0;padding:0 16px}
+#telaEntrada h2{margin:0 0 4px}
+#telaEntrada .card{display:grid;gap:12px}
+
+/* ---------- coleta (celular) ---------- */
+#coleta{max-width:520px;margin:0 auto}
+.foto-box{height:170px;border:2px dashed #c5ccd4;border-radius:var(--r);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--ink2);cursor:pointer;background:#fafbfc;overflow:hidden;position:relative}
+.foto-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.foto-box.tem{border-style:solid;border-color:var(--ok)}
+.foto-box .troca{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{height:48px;font-weight:600;font-size:15px}
+.seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.campo{display:grid;gap:4px}
+.campo label{font-size:13px;color:var(--ink2);font-weight:500}
+.campo input{font-size:18px;padding:12px}
+.dims{display:grid;gap:8px;grid-template-columns:1fr 1fr}
+.dims.blk{grid-template-columns:1fr 1fr 1fr}
+.sug{display:grid;gap:4px;margin-top:2px}
+.sug div{padding:10px 12px;border-radius:8px;font-size:14px}
+.sug .opt{background:#eef0f3;cursor:pointer}
+.ajuda{font-size:13px;color:var(--ink2);min-height:18px}
+#btnSalvar{height:56px;font-size:17px;width:100%}
+.contador{display:flex;gap:8px;flex-wrap:wrap}
+.lista-recente{display:grid;gap:6px}
+.lista-recente .it{display:flex;gap:10px;align-items:center;font-size:13px;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:8px}
+.lista-recente .it img{width:40px;height:40px;object-fit:cover;border-radius:6px;background:#eee}
+.lista-recente .it .grow{flex:1;min-width:0}
+
+/* ---------- painel (PC) ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--ink2);text-transform:uppercase;letter-spacing:.03em}
+.kpi .v{font-size:24px;font-weight:700;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--ink3)}
+.barra{height:6px;background:#e9ecef;border-radius:99px;overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;background:var(--ok)}
+.pessoas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px 5px 5px;display:flex;align-items:center;gap:8px;font-size:13px}
+.chip.on{border-color:var(--accent);background:var(--accent-bg)}
+.av{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.filtros input{max-width:260px}
+.filtros .seg2{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.filtros .seg2 button{border:0;border-radius:0;padding:8px 12px;font-size:13px}
+.filtros .seg2 button.on{background:var(--ink);color:#fff}
+.abas{display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.abas button{border:0;background:none;border-bottom:3px solid transparent;border-radius:0;padding:10px 14px;font-weight:600;color:var(--ink2)}
+.abas button.on{color:var(--ink);border-bottom-color:var(--accent)}
+.cli{margin-bottom:10px;padding:0;overflow:hidden}
+.cli-h{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;flex-wrap:wrap}
+.cli-h:hover{background:#fafbfc}
+.cli-h h3{margin:0;font-size:16px;flex:1;min-width:160px}
+.seta{transition:transform .15s;display:inline-block;color:var(--ink3)}
+.aberto>.cli-h .seta,.aberto>td .seta{transform:rotate(90deg)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--ink2);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);background:#fafbfc;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #eef0f3;vertical-align:middle}
+tr.bob{cursor:pointer}tr.bob:hover td{background:#fafbfc}
+tr.lotes-row>td{background:#f7f8fa;padding:0 10px 10px 34px}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-variant-numeric:tabular-nums;font-weight:600}
+.lt{width:100%;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.lt td,.lt th{padding:7px 10px}
+.acoes{white-space:nowrap;text-align:right}
+.acoes button{padding:4px 8px;font-size:12px;margin-left:4px}
+.vazio{padding:24px;text-align:center;color:var(--ink2)}
+.sec{margin-bottom:18px}
+.sec h3{margin:0 0 4px;font-size:15px}
+.sec p{margin:0 0 10px}
+.tbl-wrap{overflow-x:auto}
+
+/* ---------- modais ---------- */
+.modal{position:fixed;inset:0;background:rgba(15,20,25,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal .box{background:#fff;border-radius:12px;max-width:min(920px,100%);max-height:100%;overflow:auto;padding:16px;width:100%}
+.modal img{max-width:100%;max-height:72vh;display:block;margin:0 auto;border-radius:8px;background:#eee}
+.modal .topo{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.modal .topo h3{margin:0;flex:1;font-size:16px}
+.form{display:grid;gap:12px;max-width:520px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw}
+
+@media (max-width:700px){
+  main{padding:12px}
+  header h1{font-size:15px}
+  .kpi .v{font-size:20px}
+  .hide-sm{display:none}
+  tr.lotes-row>td{padding-left:10px}
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= ENTRADA ======================= -->
+<div id="telaEntrada" class="hidden">
+  <h2>Mapeamento de Estoque</h2>
+  <p class="muted small">Informe seu nome e o código de acesso. O aparelho vai lembrar disso.</p>
+  <div class="card">
+    <div class="campo"><label for="eNome">Seu nome</label><input id="eNome" autocomplete="name" placeholder="João"></div>
+    <div class="campo"><label for="eCod">Código de acesso</label><input id="eCod" inputmode="numeric" type="password" placeholder="••••"></div>
+    <div class="err" id="eErr"></div>
+    <button class="pri" id="eBtn">Entrar</button>
+  </div>
+</div>
+
+<!-- ======================= APP ======================= -->
+<div id="app" class="hidden">
+  <header>
+    <h1 id="titulo">Mapeamento de Estoque</h1>
+    <span id="sync"></span>
+    <button id="btnModo"></button>
+    <button id="btnMenu" aria-label="Menu">☰</button>
+  </header>
+  <div class="menu hidden" id="menu">
+    <button data-m="importar">Importar planilha do sistema</button>
+    <button data-m="exportar">Exportar para Excel</button>
+    <button data-m="atualizar">Atualizar agora</button>
+    <button data-m="nome">Trocar meu nome</button>
+    <button data-m="novo">Começar novo mapeamento…</button>
+    <button data-m="sair">Sair deste aparelho</button>
+  </div>
+
+  <main>
+    <!-- ---------- COLETA ---------- -->
+    <section id="coleta" class="hidden">
+      <div class="contador" id="contColeta" style="margin-bottom:12px"></div>
+      <div class="card" style="display:grid;gap:14px">
+        <div class="foto-box" id="fotoBox">
+          <span style="font-size:30px">📷</span>
+          <span>Toque para tirar a foto</span>
+        </div>
+        <input type="file" id="fotoInput" accept="image/*" capture="environment" class="hidden">
+
+        <div class="seg">
+          <button id="tSliter" data-t="SLITER">SLITER</button>
+          <button id="tBlk" data-t="BLK">BLK</button>
+        </div>
+
+        <div class="campo">
+          <label for="cBob">Bobina</label>
+          <input id="cBob" inputmode="numeric" autocomplete="off" placeholder="132709">
+          <div class="sug" id="cSug"></div>
+        </div>
+
+        <div class="campo">
+          <label>Dimensional <span class="muted tiny">(sem vírgula: 150 = 1,50)</span></label>
+          <div class="dims" id="cDims">
+            <input id="cEsp" inputmode="numeric" placeholder="Esp.">
+            <input id="cLar" inputmode="decimal" placeholder="Largura">
+            <input id="cCom" inputmode="decimal" placeholder="Compr." class="hidden">
+          </div>
+          <div class="ajuda" id="cDimTxt"></div>
+        </div>
+
+        <div class="campo">
+          <label for="cPeso">Peso (kg)</label>
+          <input id="cPeso" inputmode="numeric" placeholder="1805">
+          <div class="ajuda" id="cPesoTxt"></div>
+        </div>
+
+        <div class="err" id="cErr"></div>
+        <button class="pri" id="btnSalvar">Salvar e próximo</button>
+      </div>
+
+      <h3 style="font-size:15px;margin:20px 0 8px">Seus últimos lotes</h3>
+      <div class="lista-recente" id="recentes"></div>
+    </section>
+
+    <!-- ---------- PAINEL ---------- -->
+    <section id="painel" class="hidden">
+      <div class="kpis" id="kpis"></div>
+      <div class="pessoas" id="pessoas"></div>
+      <div class="abas" id="abas">
+        <button data-a="clientes" class="on">Clientes</button>
+        <button data-a="pendencias">Pendências <span id="nPend" class="badge b-warn"></span></button>
+      </div>
+      <div id="abaClientes">
+        <div class="filtros">
+          <input id="fBusca" placeholder="Buscar bobina ou inspeção">
+          <div class="seg2" id="fStatus">
+            <button data-s="todas" class="on">Todas</button>
+            <button data-s="encontradas">Encontradas</button>
+            <button data-s="nao">Não encontradas</button>
+          </div>
+        </div>
+        <div id="listaClientes"></div>
+      </div>
+      <div id="abaPend" class="hidden"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+// =====================================================================
+//  CONFIGURAÇÃO: cole aqui a URL do Apps Script (termina em /exec).
+//  Deixe vazio ("") para usar o modo demonstração.
+// =====================================================================
+const API_URL = "https://script.google.com/macros/s/AKfycbwLj4ls5zPEiWyd8r_4szO68HqyqwNzMBxpLMuCAWTQK3n0jTEH3Ic1K7WqppNVzdnn/exec";
+// =====================================================================
+
+const DEMO = !API_URL;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = s => { const n = parseFloat(String(s ?? "").replace(",", ".")); return isFinite(n) ? n : 0; };
+const fmtT = kg => (kg / 1000).toLocaleString("pt-BR", {minimumFractionDigits: 3, maximumFractionDigits: 3}) + " t";
+const normCli = s => String(s || "").trim().replace(/\s+/g, " ").toUpperCase() || "(sem cliente)";
+const iniciais = n => String(n || "?").trim().split(/\s+/).map(p => p[0]).slice(0, 2).join("").toUpperCase();
+const CORES = ["#e8590c", "#1f5fa8", "#1b7f4b", "#7b3fa0", "#b42318", "#0f766e", "#a15c00", "#475569"];
+const corDe = n => { let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return CORES[h % CORES.length]; };
+const avatar = n => `<span class="av" style="background:${corDe(n)}" title="${esc(n)}">${esc(iniciais(n))}</span>`;
+const agora = () => { const d = new Date(), p = x => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+const hora = s => String(s || "").slice(11, 16);
+const dataHora = s => { const m = String(s||"").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s; };
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const fotoUrl = id => id.startsWith("demo:") ? DEMO_FOTOS.get(id) || "" : `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+const dimTexto = l => [l.espessura, l.largura, l.tipo === "BLK" ? l.comprimento : ""].filter(Boolean).join(" × ");
+
+function toast(msg, ms = 2600) {
+  const t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), ms);
+}
+
+// ---------------------------------------------------------------------
+//  Estado
+// ---------------------------------------------------------------------
+const LS = {
+  get: (k, d) => { try { const v = localStorage.getItem("map_" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem("map_" + k, JSON.stringify(v)); } catch {} }
+};
+const E = {
+  nome: LS.get("nome", ""), codigo: LS.get("codigo", ""),
+  modo: LS.get("modo", null),
+  sistema: LS.get("sistema", []), lotes: LS.get("lotes", []),
+  fila: [], ultimaSync: 0, erroSync: "",
+  tipo: LS.get("tipo", "SLITER"), foto: null,
+  aba: "clientes", fPessoa: "", fStatus: "todas", fBusca: "",
+  abertos: new Set(LS.get("abertos", []))
+};
+
+// ---------------------------------------------------------------------
+//  API (Apps Script ou demonstração)
+// ---------------------------------------------------------------------
+async function api(acao, dados = {}) {
+  if (DEMO) return demoApi(acao, dados);
+  const r = await fetch(API_URL, {
+    method: "POST", headers: {"Content-Type": "text/plain;charset=utf-8"},
+    body: JSON.stringify(Object.assign({acao, codigo: E.codigo}, dados))
+  });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.erro || "Erro no servidor");
+  return j;
+}
+
+const DEMO_FOTOS = new Map();
+function demoApi(acao, d) {
+  const db = LS.get("demo_db", null) || {
+    sistema: [
+      {bobina:"132709",inspecao:"2080875",cliente:"PROMA PROMA",saldo_kg:"5145",produto:"BOBINA 1,50 X 1250MM",origem:"sistema"},
+      {bobina:"132471",inspecao:"2159286",cliente:"PROMA PROMA",saldo_kg:"5130",produto:"BOBINA 1,50 X 1250MM",origem:"sistema"},
+      {bobina:"132800",inspecao:"",cliente:"PROMA PROMA",saldo_kg:"9870",produto:"BOBINA 2,00 X 1200MM",origem:"sistema"},
+      {bobina:"131950",inspecao:"2011744",cliente:"PROMA PROMA",saldo_kg:"0",produto:"BOBINA 1,20 X 1000MM",origem:"sistema"},
+      {bobina:"117505",inspecao:"5578972",cliente:"AETHRA SISTEMAS AUTOMOTIVOS S.A - CENTAURO",saldo_kg:"870",produto:"BOBINA 2,00 X 1200MM",origem:"sistema"}
+    ],
+    lotes: []
+  };
+  const salva = () => LS.set("demo_db", {sistema: db.sistema, lotes: db.lotes});
+  if (String(d.codigo ?? E.codigo) !== "1234") throw new Error("Código de acesso inválido. (Na demonstração, use 1234.)");
+  switch (acao) {
+    case "entrar": return {ok: true};
+    case "dados": return {ok: true, sistema: db.sistema, lotes: db.lotes.filter(l => l.excluido !== "sim")};
+    case "salvarLote": {
+      const l = Object.assign({}, d.lote);
+      if (db.lotes.some(x => x.id === l.id)) return {ok: true, jaExistia: true};
+      if (l.foto) { const fid = "demo:" + l.id; DEMO_FOTOS.set(fid, "data:image/jpeg;base64," + l.foto); l.foto_id = fid; }
+      delete l.foto; l.excluido = ""; db.lotes.push(l); salva(); return {ok: true};
+    }
+    case "editarLote": { const l = db.lotes.find(x => x.id === d.id); Object.assign(l, d.campos); salva(); return {ok: true}; }
+    case "excluirLote": { db.lotes.find(x => x.id === d.id).excluido = "sim"; salva(); return {ok: true}; }
+    case "importarSistema": {
+      const nov = new Set(d.linhas.map(r => r[0]));
+      const man = db.sistema.filter(s => s.origem === "manual" && !nov.has(s.bobina));
+      db.sistema = d.linhas.map(r => ({bobina:r[0],inspecao:r[1],cliente:r[2],saldo_kg:r[3],produto:r[4],origem:"sistema"})).concat(man);
+      salva(); return {ok: true, total: db.sistema.length};
+    }
+    case "adicionarBobina": db.sistema.push(Object.assign({origem: "manual"}, d.bobina)); salva(); return {ok: true};
+    case "novoMapeamento": db.lotes = []; salva(); return {ok: true};
+  }
+  throw new Error("Ação desconhecida");
+}
+
+// ---------------------------------------------------------------------
+//  Fila de envio (IndexedDB): lotes ficam guardados no aparelho até subir
+// ---------------------------------------------------------------------
+const Fila = {
+  db: null,
+  async abrir() {
+    if (this.db) return this.db;
+    this.db = await new Promise((ok, erro) => {
+      const r = indexedDB.open("mapeamento", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("fila", {keyPath: "id"});
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+    });
+    return this.db;
+  },
+  async op(modo, fn) {
+    const db = await this.abrir();
+    return new Promise((ok, erro) => {
+      const tx = db.transaction("fila", modo), st = tx.objectStore("fila"), req = fn(st);
+      tx.oncomplete = () => ok(req && req.result); tx.onerror = () => erro(tx.error);
+    });
+  },
+  add(l) { return this.op("readwrite", st => st.put(l)); },
+  del(id) { return this.op("readwrite", st => st.delete(id)); },
+  todos() { return this.op("readonly", st => st.getAll()); }
+};
+
+let enviando = false;
+async function processarFila() {
+  if (enviando) return;
+  enviando = true;
+  try {
+    E.fila = (await Fila.todos()).sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+    while (E.fila.length) {
+      const l = E.fila[0];
+      try {
+        await api("salvarLote", {lote: l});
+        await Fila.del(l.id);
+        E.fila.shift();
+        if (!E.lotes.some(x => x.id === l.id)) {
+          const copia = Object.assign({}, l, {foto_id: "", _local: l.foto ? "data:image/jpeg;base64," + l.foto : ""});
+          delete copia.foto; E.lotes.push(copia);
+        }
+        E.erroSync = "";
+      } catch (e) {
+        E.erroSync = /código/i.test(e.message) ? e.message : "Sem conexão. Tentando de novo…";
+        break;
+      } finally { renderSync(); renderColeta(); }
+    }
+  } finally {
+    enviando = false;
+    renderSync();
+    if (E.fila.length) setTimeout(processarFila, 6000);
+  }
+}
+window.addEventListener("online", processarFila);
+
+// ---------------------------------------------------------------------
+//  Sincronização com o servidor
+// ---------------------------------------------------------------------
+async function sincronizar(silencioso = true) {
+  try {
+    const d = await api("dados");
+    const locais = new Map(E.lotes.filter(l => l._local).map(l => [l.id, l._local]));
+    E.sistema = d.sistema;
+    E.lotes = d.lotes.map(l => locais.has(l.id) ? Object.assign(l, {_local: locais.get(l.id)}) : l);
+    LS.set("sistema", E.sistema);
+    LS.set("lotes", E.lotes.map(l => { const c = Object.assign({}, l); delete c._local; return c; }));
+    E.ultimaSync = Date.now();
+    if (!E.fila.length) E.erroSync = "";
+    render();
+  } catch (e) {
+    if (/código/i.test(e.message)) { sair(); return; }
+    E.erroSync = "Sem conexão com o servidor";
+    if (!silencioso) toast(e.message);
+    renderSync();
+  }
+}
+setInterval(() => { if (document.visibilityState === "visible" && $("app").offsetParent !== null) sincronizar(); }, 10000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { sincronizar(); processarFila(); } });
+
+function renderSync() {
+  const s = $("sync"); if (!s) return;
+  const n = E.fila.length;
+  if (n) s.textContent = `⏳ ${n} enviando…`;
+  else if (E.erroSync) s.textContent = "⚠ " + E.erroSync;
+  else if (E.ultimaSync) s.textContent = "✓ atualizado " + new Date(E.ultimaSync).toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
+  else s.textContent = "";
+  s.title = DEMO ? "Modo demonstração: os dados ficam só neste navegador" : "";
+}
+
+// ---------------------------------------------------------------------
+//  Cálculos
+// ---------------------------------------------------------------------
+function calcular() {
+  const sis = new Map();
+  E.sistema.forEach(s => sis.set(s.bobina, s));
+  const lotes = E.lotes.slice().sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  const porBob = new Map(), chaves = new Map();
+  for (const l of lotes) {
+    if (!porBob.has(l.bobina)) porBob.set(l.bobina, []);
+    const arr = porBob.get(l.bobina); arr.push(l); l._seq = arr.length;
+    const k = [l.bobina, l.tipo, l.espessura, l.largura, l.comprimento || "", l.peso_kg].join("|");
+    chaves.set(k, (chaves.get(k) || 0) + 1); l._k = k;
+  }
+  lotes.forEach(l => l._dup = chaves.get(l._k) > 1);
+
+  const bobinas = E.sistema.map(s => {
+    const ls = porBob.get(s.bobina) || [];
+    const saldo = num(s.saldo_kg);
+    let status = ls.length ? (saldo <= 0 ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
+    return {
+      bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), saldo, produto: s.produto,
+      manual: s.origem === "manual", lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
+    };
+  });
+  const fora = [];
+  porBob.forEach((ls, b) => { if (!sis.has(b)) fora.push({bobina: b, lotes: ls}); });
+
+  const pessoas = new Map();
+  lotes.forEach(l => {
+    const p = pessoas.get(l.mapeado_por) || {nome: l.mapeado_por, lotes: 0, bobinas: new Set(), peso: 0};
+    p.lotes++; p.bobinas.add(l.bobina); p.peso += num(l.peso_kg); pessoas.set(l.mapeado_por, p);
+  });
+  return {bobinas, fora, lotes, pessoas: [...pessoas.values()].sort((a, b) => b.lotes - a.lotes), sis};
+}
+
+// ---------------------------------------------------------------------
+//  Telas
+// ---------------------------------------------------------------------
+function iniciar() {
+  if (!E.nome || !E.codigo) {
+    $("app").classList.add("hidden"); $("telaEntrada").classList.remove("hidden");
+    $("eNome").value = E.nome || ""; return;
+  }
+  $("telaEntrada").classList.add("hidden"); $("app").classList.remove("hidden");
+  if (!E.modo) E.modo = window.innerWidth < 800 ? "celular" : "pc";
+  aplicarModo();
+  render();
+  sincronizar(false);
+  processarFila();
+}
+
+$("eBtn").onclick = async () => {
+  const nome = $("eNome").value.trim().replace(/\s+/g, " "), cod = $("eCod").value.trim();
+  $("eErr").textContent = "";
+  if (!nome) return $("eErr").textContent = "Digite seu nome.";
+  if (!cod) return $("eErr").textContent = "Digite o código de acesso.";
+  $("eBtn").disabled = true; $("eBtn").textContent = "Entrando…";
+  try {
+    E.codigo = cod; await api("entrar", {codigo: cod});
+    E.nome = nome; LS.set("nome", nome); LS.set("codigo", cod);
+    iniciar();
+  } catch (e) {
+    E.codigo = "";
+    $("eErr").textContent = /código/i.test(e.message) ? "Código incorreto." : "Não foi possível conectar. Verifique a internet.";
+  } finally { $("eBtn").disabled = false; $("eBtn").textContent = "Entrar"; }
+};
+$("eCod").addEventListener("keydown", e => { if (e.key === "Enter") $("eBtn").click(); });
+
+function sair() {
+  LS.set("codigo", ""); E.codigo = "";
+  $("eCod").value = ""; $("eErr").textContent = "Informe o código de acesso novamente.";
+  iniciar();
+}
+
+function aplicarModo() {
+  LS.set("modo", E.modo);
+  const cel = E.modo === "celular";
+  $("coleta").classList.toggle("hidden", !cel);
+  $("painel").classList.toggle("hidden", cel);
+  $("btnModo").textContent = cel ? "🖥 Painel" : "📱 Coleta";
+  $("titulo").textContent = cel ? "Coleta de lotes" : "Mapeamento de Estoque";
+}
+$("btnModo").onclick = () => { E.modo = E.modo === "celular" ? "pc" : "celular"; aplicarModo(); render(); window.scrollTo(0, 0); };
+
+$("btnMenu").onclick = e => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
+document.addEventListener("click", () => $("menu").classList.add("hidden"));
+$("menu").onclick = e => {
+  const m = e.target.dataset.m; if (!m) return;
+  $("menu").classList.add("hidden");
+  ({importar: abrirImportar, exportar: exportar, atualizar: () => { sincronizar(false); processarFila(); },
+    nome: trocarNome, novo: novoMapeamento, sair: () => { if (confirm("Sair deste aparelho? Será preciso digitar o código de novo.")) sair(); }})[m]();
+};
+
+function trocarNome() {
+  const n = prompt("Seu nome:", E.nome);
+  if (n && n.trim()) { E.nome = n.trim().replace(/\s+/g, " "); LS.set("nome", E.nome); render(); }
+}
+
+function render() { renderSync(); if (E.modo === "celular") renderColeta(); else renderPainel(); }
+
+// ---------------------------------------------------------------------
+//  COLETA (celular)
+// ---------------------------------------------------------------------
+function setTipo(t) {
+  E.tipo = t; LS.set("tipo", t);
+  $("tSliter").classList.toggle("on", t === "SLITER");
+  $("tBlk").classList.toggle("on", t === "BLK");
+  $("cCom").classList.toggle("hidden", t !== "BLK");
+  $("cDims").classList.toggle("blk", t === "BLK");
+  atualizarAjuda();
+}
+$("tSliter").onclick = () => setTipo("SLITER");
+$("tBlk").onclick = () => setTipo("BLK");
+
+$("fotoBox").onclick = () => $("fotoInput").click();
+$("fotoInput").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    E.foto = await comprimir(f);
+    $("fotoBox").classList.add("tem");
+    $("fotoBox").innerHTML = `<img src="data:image/jpeg;base64,${E.foto}" alt="Foto do lote"><span class="troca">Trocar foto</span>`;
+    $("cErr").textContent = "";
+    if (!$("cBob").value) $("cBob").focus(); else $("cLar").focus();
+  } catch { toast("Não foi possível ler a foto. Tente de novo."); }
+};
+function limparFoto() {
+  E.foto = null; $("fotoBox").classList.remove("tem");
+  $("fotoBox").innerHTML = `<span style="font-size:30px">📷</span><span>Toque para tirar a foto</span>`;
+}
+function comprimir(file, max = 1600, q = 0.72) {
+  return new Promise((ok, erro) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", q).split(",")[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(); };
+    img.src = url;
+  });
+}
+
+const soDig = s => String(s).replace(/\D/g, "");
+function espFmt() { const d = soDig($("cEsp").value); return d ? (parseInt(d, 10) / 100).toFixed(2).replace(".", ",") : ""; }
+function medFmt(v) { const s = String(v).trim().replace(".", ","); if (!s) return ""; return /,/.test(s) ? s : s + ",0"; }
+
+function atualizarAjuda() {
+  const partes = [espFmt(), medFmt($("cLar").value), E.tipo === "BLK" ? soDig($("cCom").value) : ""].filter(Boolean);
+  $("cDimTxt").textContent = partes.length ? partes.join(" × ") + (E.tipo === "BLK" ? " (blank)" : " (rolo)") : "";
+  const p = parseInt(soDig($("cPeso").value), 10);
+  $("cPesoTxt").textContent = p ? "= " + fmtT(p) : "";
+}
+["cEsp", "cLar", "cCom", "cPeso"].forEach(id => $(id).addEventListener("input", () => { atualizarAjuda(); $("cErr").textContent = ""; }));
+[["cEsp", "cLar"], ["cLar", () => E.tipo === "BLK" ? "cCom" : "cPeso"], ["cCom", "cPeso"]].forEach(([de, para]) =>
+  $(de).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $(typeof para === "function" ? para() : para).focus(); } }));
+$("cPeso").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("btnSalvar").click(); } });
+
+function sugerir() {
+  const v = soDig($("cBob").value), el = $("cSug");
+  if (!v) { el.innerHTML = ""; return; }
+  const exato = E.sistema.find(s => s.bobina === v);
+  if (exato) {
+    el.innerHTML = `<div class="b-ok">✓ ${esc(normCli(exato.cliente))}${exato.inspecao ? " · inspeção " + esc(exato.inspecao) : ""}</div>`;
+    return;
+  }
+  const ops = E.sistema.filter(s => s.bobina.startsWith(v)).slice(0, 4);
+  if (ops.length && v.length < 6) {
+    el.innerHTML = ops.map(s => `<div class="opt" data-b="${esc(s.bobina)}"><b>${esc(s.bobina)}</b> · ${esc(normCli(s.cliente))}</div>`).join("");
+    el.querySelectorAll("[data-b]").forEach(d => d.onclick = () => { $("cBob").value = d.dataset.b; sugerir(); $("cEsp").value ? $("cLar").focus() : $("cEsp").focus(); });
+  } else {
+    el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Pode salvar: ela vai para Pendências.</div>`;
+  }
+}
+$("cBob").addEventListener("input", () => { sugerir(); $("cErr").textContent = ""; });
+$("cBob").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("cEsp").focus(); } });
+
+$("btnSalvar").onclick = async () => {
+  const err = m => { $("cErr").textContent = m; };
+  const bob = soDig($("cBob").value), esp = espFmt(), lar = medFmt($("cLar").value);
+  const com = E.tipo === "BLK" ? soDig($("cCom").value) : "", peso = soDig($("cPeso").value);
+  if (!E.foto) return err("Tire a foto do lote primeiro.");
+  if (!bob) return err("Digite o número da bobina.");
+  if (!esp || !lar) return err("Preencha espessura e largura.");
+  if (E.tipo === "BLK" && !com) return err("Blank precisa do comprimento.");
+  if (!peso) return err("Digite o peso em kg.");
+  if (!E.sistema.some(s => s.bobina === bob) && !confirm(`A bobina ${bob} não está na planilha do sistema.\n\nSalvar mesmo assim? (vai para Pendências)`)) return;
+  if (num(esp) > 20 && !confirm(`Espessura ${esp} mm parece alta. Confirma?`)) return;
+  const lote = {id: uid(), criado_em: agora(), mapeado_por: E.nome, bobina: bob, tipo: E.tipo,
+    espessura: esp, largura: lar, comprimento: com, peso_kg: peso, foto: E.foto, obs: ""};
+  await Fila.add(lote);
+  E.fila.push(lote);
+  limparFoto();
+  $("cLar").value = ""; $("cCom").value = ""; $("cPeso").value = "";
+  atualizarAjuda(); renderSync(); renderColeta();
+  toast(`Lote da bobina ${bob} salvo ✓`);
+  if (navigator.vibrate) navigator.vibrate(40);
+  processarFila();
+};
+
+function renderColeta() {
+  if (E.modo !== "celular") return;
+  setTipoVisual();
+  const meus = E.lotes.filter(l => l.mapeado_por === E.nome);
+  const total = E.lotes.length + E.fila.length;
+  const meusTotal = meus.length + E.fila.filter(l => l.mapeado_por === E.nome).length;
+  $("contColeta").innerHTML =
+    `<span class="chip on">${avatar(E.nome)}<b>${meusTotal}</b> seus lotes</span>` +
+    `<span class="chip"><span class="av" style="background:#52606d">Σ</span><b>${total}</b> no total</span>`;
+  const pend = E.fila.map(l => ({l, st: "enviando"}));
+  const env = meus.slice().sort((a, b) => b.criado_em.localeCompare(a.criado_em)).map(l => ({l, st: "ok"}));
+  const lista = pend.reverse().concat(env).slice(0, 12);
+  $("recentes").innerHTML = lista.length ? lista.map(({l, st}) => {
+    const src = l.foto ? "data:image/jpeg;base64," + l.foto : (l._local || (l.foto_id ? fotoUrl(l.foto_id) : ""));
+    return `<div class="it">${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<span class="av" style="background:#c5ccd4">–</span>`}
+      <div class="grow"><b>${esc(l.bobina)}</b> · ${esc(l.tipo)} · ${esc(dimTexto(l))}<br><span class="muted">${fmtT(num(l.peso_kg))} · ${hora(l.criado_em)}</span></div>
+      ${st === "ok" ? '<span class="badge b-ok">enviado</span>' : '<span class="badge b-warn">enviando</span>'}</div>`;
+  }).join("") : `<div class="muted small">Nenhum lote ainda. Tire a primeira foto!</div>`;
+}
+function setTipoVisual() {
+  $("tSliter").classList.toggle("on", E.tipo === "SLITER");
+  $("tBlk").classList.toggle("on", E.tipo === "BLK");
+  $("cCom").classList.toggle("hidden", E.tipo !== "BLK");
+  $("cDims").classList.toggle("blk", E.tipo === "BLK");
+}
+
+// ---------------------------------------------------------------------
+//  PAINEL (PC)
+// ---------------------------------------------------------------------
+const STATUS = {
+  ok: ['<span class="badge b-ok">Encontrada</span>', "Encontrada"],
+  falta: ['<span class="badge b-bad">Não encontrada</span>', "Não encontrada"],
+  zero: ['<span class="badge b-warn">Físico sem saldo</span>', "Achada no físico, saldo zero no sistema"],
+  vazia: ['<span class="badge b-mut">Sem saldo</span>', "Sem saldo e sem lote"]
+};
+
+document.querySelectorAll("#abas button").forEach(b => b.onclick = () => {
+  E.aba = b.dataset.a;
+  document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x === b));
+  $("abaClientes").classList.toggle("hidden", E.aba !== "clientes");
+  $("abaPend").classList.toggle("hidden", E.aba !== "pendencias");
+  renderPainel();
+});
+document.querySelectorAll("#fStatus button").forEach(b => b.onclick = () => {
+  E.fStatus = b.dataset.s;
+  document.querySelectorAll("#fStatus button").forEach(x => x.classList.toggle("on", x === b));
+  renderPainel();
+});
+$("fBusca").addEventListener("input", e => { E.fBusca = soDig(e.target.value); renderPainel(); });
+
+function alternar(chave) {
+  E.abertos.has(chave) ? E.abertos.delete(chave) : E.abertos.add(chave);
+  LS.set("abertos", [...E.abertos]); renderPainel();
+}
+
+function renderPainel() {
+  if (E.modo !== "pc") return;
+  const C = calcular();
+  const comSaldo = C.bobinas.filter(b => b.saldo > 0);
+  const achadas = comSaldo.filter(b => b.lotes.length).length;
+  const pct = comSaldo.length ? Math.round(achadas / comSaldo.length * 100) : 0;
+  const pesoMap = C.lotes.reduce((t, l) => t + num(l.peso_kg), 0);
+  const saldoTot = comSaldo.reduce((t, b) => t + b.saldo, 0);
+  const nDup = C.lotes.filter(l => l._dup).length;
+  const nPend = C.fora.length + C.bobinas.filter(b => b.status === "zero").length + nDup;
+
+  $("kpis").innerHTML = `
+    <div class="kpi"><div class="l">Bobinas encontradas</div><div class="v">${achadas} <span class="muted" style="font-size:15px">/ ${comSaldo.length}</span></div>
+      <div class="barra"><i style="width:${pct}%"></i></div><div class="s">${pct}% das bobinas com saldo</div></div>
+    <div class="kpi"><div class="l">Lotes mapeados</div><div class="v">${C.lotes.length}</div><div class="s">${C.pessoas.length} pessoa(s) mapeando</div></div>
+    <div class="kpi"><div class="l">Peso mapeado</div><div class="v">${fmtT(pesoMap)}</div><div class="s">saldo no sistema: ${fmtT(saldoTot)}</div></div>
+    <div class="kpi"><div class="l">Pendências</div><div class="v" style="color:${nPend ? "var(--warn)" : "var(--ok)"}">${nPend}</div><div class="s">${C.fora.length} fora do sistema · ${nDup} possíveis duplicados</div></div>`;
+
+  $("pessoas").innerHTML = C.pessoas.length ? `<span class="muted small">Quem mapeou:</span>` + C.pessoas.map(p =>
+    `<button class="chip ${E.fPessoa === p.nome ? "on" : ""}" data-p="${esc(p.nome)}">${avatar(p.nome)}<span><b>${esc(p.nome)}</b> · ${p.lotes} lote(s) · ${p.bobinas.size} bobina(s)</span></button>`).join("")
+    + (E.fPessoa ? `<button class="link small" data-p="">limpar filtro</button>` : "") : "";
+  $("pessoas").querySelectorAll("[data-p]").forEach(b => b.onclick = () => { E.fPessoa = E.fPessoa === b.dataset.p ? "" : b.dataset.p; renderPainel(); });
+  $("nPend").textContent = nPend || "";
+
+  if (E.aba === "clientes") renderClientes(C); else renderPendencias(C, nDup);
+}
+
+function filtrarLotes(ls) { return E.fPessoa ? ls.filter(l => l.mapeado_por === E.fPessoa) : ls; }
+
+function renderClientes(C) {
+  let bs = C.bobinas;
+  if (E.fBusca) bs = bs.filter(b => b.bobina.includes(E.fBusca) || String(b.inspecao).includes(E.fBusca));
+  if (E.fStatus === "encontradas") bs = bs.filter(b => b.lotes.length);
+  if (E.fStatus === "nao") bs = bs.filter(b => b.status === "falta");
+  if (E.fPessoa) bs = bs.filter(b => filtrarLotes(b.lotes).length);
+
+  const grupos = new Map();
+  bs.forEach(b => { if (!grupos.has(b.cliente)) grupos.set(b.cliente, []); grupos.get(b.cliente).push(b); });
+  if (!E.sistema.length) {
+    $("listaClientes").innerHTML = `<div class="card vazio">Nenhuma bobina do sistema carregada ainda.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button></div>`;
+    return;
+  }
+  if (!grupos.size) { $("listaClientes").innerHTML = `<div class="card vazio">Nada encontrado com esses filtros.</div>`; return; }
+
+  const forcarAberto = !!(E.fBusca || E.fPessoa);
+  $("listaClientes").innerHTML = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length).map(([cli, lista]) => {
+    const kC = "c:" + cli, aberto = forcarAberto || E.abertos.has(kC);
+    const comSaldo = lista.filter(b => b.saldo > 0), ach = comSaldo.filter(b => b.lotes.length).length;
+    const nl = lista.reduce((t, b) => t + filtrarLotes(b.lotes).length, 0);
+    const p = comSaldo.length ? Math.round(ach / comSaldo.length * 100) : 0;
+    lista.sort((a, b) => ({falta: 0, zero: 1, ok: 2, vazia: 3}[a.status] - {falta: 0, zero: 1, ok: 2, vazia: 3}[b.status]) || a.bobina.localeCompare(b.bobina));
+    return `<div class="card cli ${aberto ? "aberto" : ""}">
+      <div class="cli-h" data-k="${esc(kC)}"><span class="seta">▶</span><h3>${esc(cli)}</h3>
+        <span class="small muted">${ach}/${comSaldo.length} bobinas · ${nl} lote(s)</span>
+        <span style="width:120px" class="hide-sm"><span class="barra" style="margin:0"><i style="width:${p}%"></i></span></span>
+        <b class="small">${p}%</b></div>
+      ${aberto ? `<div class="tbl-wrap"><table>
+        <thead><tr><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+        <tbody>${lista.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : ""}
+    </div>`;
+  }).join("");
+
+  $("listaClientes").querySelectorAll("[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
+  ligarAcoesLotes($("listaClientes"));
+}
+
+function linhaBobina(b) {
+  const kB = "b:" + b.bobina, ls = filtrarLotes(b.lotes);
+  const aberto = E.abertos.has(kB) || (E.fBusca && b.bobina === E.fBusca);
+  const quem = [...new Set(ls.map(l => l.mapeado_por))];
+  return `<tr class="bob ${aberto ? "aberto" : ""}" data-k="${esc(kB)}">
+    <td style="width:22px"><span class="seta">${ls.length ? "▶" : ""}</span></td>
+    <td class="mono">${esc(b.bobina)}${b.manual ? ' <span class="badge b-info">manual</span>' : ""}</td>
+    <td class="hide-sm muted">${esc(b.inspecao || "—")}</td>
+    <td class="num">${fmtT(b.saldo)}</td>
+    <td class="num">${ls.length || "—"}</td>
+    <td class="num">${ls.length ? fmtT(ls.reduce((t, l) => t + num(l.peso_kg), 0)) : "—"}</td>
+    <td title="${esc(STATUS[b.status][1])}">${STATUS[b.status][0]}</td>
+    <td class="hide-sm">${quem.map(avatar).join(" ")}</td></tr>
+    ${aberto && ls.length ? `<tr class="lotes-row"><td colspan="8">${tabelaLotes(ls)}</td></tr>` : ""}`;
+}
+
+function tabelaLotes(ls, mostrarBobina = false) {
+  return `<table class="lt"><thead><tr><th>Lote</th><th>Tipo</th><th>Dimensional</th><th class="num">Peso</th><th>Mapeado por</th><th class="hide-sm">Quando</th><th></th></tr></thead><tbody>
+    ${ls.map(l => `<tr>
+      <td class="mono">${esc(l.bobina)}.${l._seq}${l._dup ? ' <span class="badge b-warn" title="Mesma bobina, dimensional e peso de outro lote">possível duplicado</span>' : ""}</td>
+      <td>${esc(l.tipo)}</td><td>${esc(dimTexto(l))}</td><td class="num">${fmtT(num(l.peso_kg))}</td>
+      <td>${avatar(l.mapeado_por)} <span class="small">${esc(l.mapeado_por)}</span></td>
+      <td class="hide-sm small muted">${esc(dataHora(l.criado_em))}</td>
+      <td class="acoes">
+        ${(l.foto_id || l._local) ? `<button data-foto="${esc(l.id)}">📷 Foto</button>` : '<span class="muted tiny">sem foto</span>'}
+        <button data-edit="${esc(l.id)}" title="Editar">✏️</button>
+        <button data-del="${esc(l.id)}" title="Excluir">🗑</button>
+      </td></tr>`).join("")}
+  </tbody></table>`;
+}
+
+function ligarAcoesLotes(raiz) {
+  raiz.querySelectorAll("tr.bob[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
+  raiz.querySelectorAll("[data-foto]").forEach(b => b.onclick = e => { e.stopPropagation(); abrirFoto(b.dataset.foto); });
+  raiz.querySelectorAll("[data-edit]").forEach(b => b.onclick = e => { e.stopPropagation(); editarLote(b.dataset.edit); });
+  raiz.querySelectorAll("[data-del]").forEach(b => b.onclick = e => { e.stopPropagation(); excluirLote(b.dataset.del); });
+}
+
+function renderPendencias(C, nDup) {
+  const zero = C.bobinas.filter(b => b.status === "zero");
+  const falta = C.bobinas.filter(b => b.status === "falta");
+  const dups = C.lotes.filter(l => l._dup);
+  const cliPadrao = (() => { const m = new Map(); E.sistema.forEach(s => m.set(normCli(s.cliente), (m.get(normCli(s.cliente)) || 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || ""; })();
+
+  $("abaPend").innerHTML = `
+    <div class="sec card">
+      <h3>Lotes com bobina fora do sistema <span class="badge b-bad">${C.fora.length}</span></h3>
+      <p class="small muted">Existem no físico, mas a bobina não está na planilha do sistema. Corrija o número se foi erro de digitação, ou adicione a bobina manualmente.</p>
+      ${C.fora.length ? C.fora.map(f => `<div style="margin-bottom:12px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono">Bobina ${esc(f.bobina)}</b>
+          <button data-add="${esc(f.bobina)}" data-cli="${esc(cliPadrao)}">+ Adicionar ao sistema</button></div>
+        ${tabelaLotes(filtrarLotes(f.lotes))}</div>`).join("") : '<div class="muted small">Nenhum. 👍</div>'}
+    </div>
+    <div class="sec card">
+      <h3>Achadas no físico, mas com saldo zero no sistema <span class="badge b-warn">${zero.length}</span></h3>
+      ${zero.length ? `<div class="tbl-wrap"><table><thead><tr><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
+        <tbody>${zero.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : '<div class="muted small">Nenhuma.</div>'}
+    </div>
+    <div class="sec card">
+      <h3>Possíveis duplicados <span class="badge b-warn">${nDup}</span></h3>
+      <p class="small muted">Mesma bobina, dimensional e peso. Pode ser normal (fardos iguais). Confira pela foto e exclua só se for repetido.</p>
+      ${dups.length ? tabelaLotes(filtrarLotes(dups)) : '<div class="muted small">Nenhum.</div>'}
+    </div>
+    <div class="sec card">
+      <h3>Com saldo no sistema e nenhum lote achado <span class="badge b-bad">${falta.length}</span></h3>
+      ${falta.length ? `<div class="tbl-wrap"><table><thead><tr><th>Bobina</th><th>Cliente</th><th class="hide-sm">Inspeção</th><th class="num">Saldo</th><th class="hide-sm">Produto</th></tr></thead><tbody>
+        ${falta.map(b => `<tr><td class="mono">${esc(b.bobina)}</td><td class="small">${esc(b.cliente)}</td><td class="hide-sm muted">${esc(b.inspecao || "—")}</td><td class="num">${fmtT(b.saldo)}</td><td class="hide-sm small muted">${esc(b.produto)}</td></tr>`).join("")}
+      </tbody></table></div>` : '<div class="muted small">Nenhuma. Tudo encontrado! 🎉</div>'}
+    </div>`;
+  ligarAcoesLotes($("abaPend"));
+  $("abaPend").querySelectorAll("[data-add]").forEach(b => b.onclick = () => adicionarBobina(b.dataset.add, b.dataset.cli));
+}
+
+// ---------------------------------------------------------------------
+//  Ações do painel
+// ---------------------------------------------------------------------
+function modal(html) { $("modalBox").innerHTML = html; $("modal").classList.remove("hidden"); }
+function fecharModal() { $("modal").classList.add("hidden"); $("modalBox").innerHTML = ""; }
+$("modal").onclick = e => { if (e.target.id === "modal") fecharModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") fecharModal(); });
+
+function abrirFoto(id) {
+  const C = calcular(), l = C.lotes.find(x => x.id === id); if (!l) return;
+  const src = l._local || fotoUrl(l.foto_id);
+  const s = C.sis.get(l.bobina);
+  modal(`<div class="topo"><h3>Lote ${esc(l.bobina)}.${l._seq} · ${esc(l.tipo)} · ${esc(dimTexto(l))} · ${fmtT(num(l.peso_kg))}</h3><button onclick="fecharModal()">Fechar ✕</button></div>
+    <img src="${esc(src)}" alt="Foto do lote" onerror="this.onerror=null;this.src='https://lh3.googleusercontent.com/d/${esc(l.foto_id)}=w1600'">
+    <p class="small muted" style="margin:10px 0 0">${avatar(l.mapeado_por)} ${esc(l.mapeado_por)} · ${esc(dataHora(l.criado_em))}
+      ${s ? ` · ${esc(normCli(s.cliente))}${s.inspecao ? " · inspeção " + esc(s.inspecao) : ""}` : ' · <span class="badge b-bad">bobina fora do sistema</span>'}
+      ${l.foto_id && !l.foto_id.startsWith("demo:") ? ` · <a href="https://drive.google.com/file/d/${esc(l.foto_id)}/view" target="_blank" rel="noopener">abrir no Drive</a>` : ""}</p>`);
+}
+
+function editarLote(id) {
+  const l = E.lotes.find(x => x.id === id); if (!l) return;
+  modal(`<div class="topo"><h3>Editar lote ${esc(l.bobina)}</h3><button onclick="fecharModal()">✕</button></div>
+    <div class="form">
+      <div class="campo"><label>Bobina</label><input id="xBob" inputmode="numeric" value="${esc(l.bobina)}"></div>
+      <div class="campo"><label>Tipo</label><select id="xTipo"><option ${l.tipo === "SLITER" ? "selected" : ""}>SLITER</option><option ${l.tipo === "BLK" ? "selected" : ""}>BLK</option></select></div>
+      <div class="dims blk"><div class="campo"><label>Espessura</label><input id="xEsp" value="${esc(l.espessura)}"></div>
+        <div class="campo"><label>Largura</label><input id="xLar" value="${esc(l.largura)}"></div>
+        <div class="campo"><label>Comprimento</label><input id="xCom" value="${esc(l.comprimento)}"></div></div>
+      <div class="campo"><label>Peso (kg)</label><input id="xPeso" inputmode="numeric" value="${esc(l.peso_kg)}"></div>
+      <div class="campo"><label>Observação</label><input id="xObs" value="${esc(l.obs)}"></div>
+      <div class="err" id="xErr"></div>
+      <button class="pri" id="xSalvar">Salvar alterações</button></div>`);
+  $("xSalvar").onclick = async () => {
+    const campos = {bobina: soDig($("xBob").value), tipo: $("xTipo").value, espessura: $("xEsp").value.trim(),
+      largura: $("xLar").value.trim(), comprimento: $("xTipo").value === "BLK" ? $("xCom").value.trim() : "",
+      peso_kg: soDig($("xPeso").value), obs: $("xObs").value.trim()};
+    if (!campos.bobina || !campos.peso_kg) return $("xErr").textContent = "Bobina e peso são obrigatórios.";
+    $("xSalvar").disabled = true;
+    try { await api("editarLote", {id, campos}); Object.assign(l, campos); fecharModal(); render(); toast("Lote atualizado"); }
+    catch (e) { $("xErr").textContent = e.message; $("xSalvar").disabled = false; }
+  };
+}
+
+async function excluirLote(id) {
+  const l = E.lotes.find(x => x.id === id); if (!l) return;
+  if (!confirm(`Excluir o lote da bobina ${l.bobina} (${dimTexto(l)}, ${fmtT(num(l.peso_kg))})?`)) return;
+  try { await api("excluirLote", {id}); E.lotes = E.lotes.filter(x => x.id !== id); render(); toast("Lote excluído"); }
+  catch (e) { toast(e.message); }
+}
+
+function adicionarBobina(bob, cli) {
+  modal(`<div class="topo"><h3>Adicionar bobina ${esc(bob)} ao sistema</h3><button onclick="fecharModal()">✕</button></div>
+    <p class="small muted">Ela fica marcada como "manual" e é mantida mesmo se você importar a planilha de novo.</p>
+    <div class="form">
+      <div class="campo"><label>Cliente</label><input id="aCli" value="${esc(cli)}"></div>
+      <div class="campo"><label>Inspeção (opcional)</label><input id="aIns" inputmode="numeric"></div>
+      <div class="campo"><label>Saldo em kg (deixe 0 se não souber)</label><input id="aSaldo" inputmode="numeric" value="0"></div>
+      <div class="err" id="aErr"></div><button class="pri" id="aOk">Adicionar</button></div>`);
+  $("aOk").onclick = async () => {
+    const b = {bobina: bob, cliente: $("aCli").value.trim(), inspecao: soDig($("aIns").value), saldo_kg: soDig($("aSaldo").value) || "0", produto: ""};
+    if (!b.cliente) return $("aErr").textContent = "Informe o cliente.";
+    $("aOk").disabled = true;
+    try { await api("adicionarBobina", {bobina: b}); fecharModal(); await sincronizar(false); toast("Bobina adicionada"); }
+    catch (e) { $("aErr").textContent = e.message; $("aOk").disabled = false; }
+  };
+}
+
+async function novoMapeamento() {
+  if (!confirm("Começar um novo mapeamento?\n\nOs lotes atuais ficam guardados numa aba separada da planilha (com a data de hoje) e o painel começa do zero. A lista do sistema é mantida.")) return;
+  try { await api("novoMapeamento"); await sincronizar(false); toast("Novo mapeamento iniciado"); } catch (e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------------
+//  Importar planilha do sistema (.xls / .xlsx / .csv)
+// ---------------------------------------------------------------------
+function abrirImportar() {
+  modal(`<div class="topo"><h3>Importar planilha do sistema</h3><button onclick="fecharModal()">✕</button></div>
+    <div class="form">
+      <p class="small muted" style="margin:0">Escolha o arquivo exportado do sistema (.xls, .xlsx ou .csv). Ele substitui a lista atual de bobinas. Os lotes mapeados não são afetados.</p>
+      <input type="file" id="iArq" accept=".xls,.xlsx,.csv">
+      <div id="iPrev"></div><div class="err" id="iErr"></div></div>`);
+  $("iArq").onchange = lerPlanilha;
+}
+
+const normH = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9()]+/g, " ").trim();
+async function lerPlanilha(e) {
+  const f = e.target.files[0]; if (!f) return;
+  $("iErr").textContent = ""; $("iPrev").innerHTML = "Lendo…";
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: "array"});
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ""});
+    const hi = rows.findIndex(r => r.some(c => /bobina/.test(normH(c))));
+    if (hi < 0) throw new Error("Não achei a coluna de bobina no arquivo.");
+    const H = rows[hi].map(normH);
+    const col = (...testes) => { for (const t of testes) { const i = H.findIndex(t); if (i >= 0) return i; } return -1; };
+    const iB = col(h => /^n.? ?bobina$/.test(h) || h === "bobina", h => /bobina/.test(h));
+    const iC = col(h => h === "fornecedor", h => h === "cliente", h => /cliente|fornecedor/.test(h) && !/usina/.test(h));
+    const iS = col(h => h === "saldo", h => /^saldo/.test(h) && !/tn/.test(h));
+    const iST = col(h => h === "saldo (tn)");
+    const iI = col(h => /inspec/.test(h));
+    const iP = col(h => /nome produto/.test(h), h => /produto/.test(h) && !/cod/.test(h));
+    if (iC < 0 || (iS < 0 && iST < 0)) throw new Error("Não achei as colunas de cliente e saldo.");
+    const bobTxt = v => typeof v === "number" ? String(Math.round(v)) : soDig(v);
+    const saldoKg = r => iS >= 0 ? num(r[iS]) : num(r[iST]) * 1000;
+    const dados = rows.slice(hi + 1).map(r => ({
+      bobina: bobTxt(r[iB]), cliente: normCli(r[iC]), saldo: saldoKg(r),
+      inspecao: iI >= 0 ? String(r[iI] ?? "").trim() : "", produto: iP >= 0 ? String(r[iP] ?? "").trim() : ""
+    })).filter(d => d.bobina);
+    const clientes = new Map(); dados.forEach(d => clientes.set(d.cliente, (clientes.get(d.cliente) || 0) + 1));
+    const ord = [...clientes.entries()].sort((a, b) => b[1] - a[1]);
+    $("iPrev").innerHTML = `<p class="small" style="margin:0 0 8px"><b>${dados.length}</b> bobinas encontradas em ${ord.length} cliente(s). Quais importar?</p>
+      <div style="display:grid;gap:6px;max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
+      ${ord.map(([c, n], i) => `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" style="width:auto" value="${i}" checked> ${esc(c)} <span class="muted">(${n})</span></label>`).join("")}</div>
+      <button class="pri" id="iOk" style="margin-top:12px">Importar</button>`;
+    $("iOk").onclick = async () => {
+      const sel = new Set([...$("iPrev").querySelectorAll("input:checked")].map(x => ord[+x.value][0]));
+      const linhas = dados.filter(d => sel.has(d.cliente)).map(d => [d.bobina, d.inspecao, d.cliente, String(Math.round(d.saldo * 1000) / 1000), d.produto]);
+      if (!linhas.length) return $("iErr").textContent = "Marque pelo menos um cliente.";
+      $("iOk").disabled = true; $("iOk").textContent = "Importando…";
+      try { const r = await api("importarSistema", {linhas}); fecharModal(); await sincronizar(false); toast(`${r.total} bobinas carregadas`); }
+      catch (err) { $("iErr").textContent = err.message; $("iOk").disabled = false; $("iOk").textContent = "Importar"; }
+    };
+  } catch (err) { $("iPrev").innerHTML = ""; $("iErr").textContent = err.message || "Não foi possível ler o arquivo."; }
+}
+
+// ---------------------------------------------------------------------
+//  Exportar para Excel
+// ---------------------------------------------------------------------
+function exportar() {
+  const C = calcular();
+  const t3 = kg => Math.round(kg) / 1000;
+  const bob = C.bobinas.map(b => ({"Cliente": b.cliente, "Bobina": b.bobina, "Inspeção": b.inspecao, "Saldo sistema (t)": t3(b.saldo),
+    "Lotes achados": b.lotes.length, "Peso mapeado (t)": t3(b.peso), "Status": STATUS[b.status][1], "Origem": b.manual ? "manual" : "sistema",
+    "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
+  const lot = C.lotes.map(l => { const s = C.sis.get(l.bobina);
+    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)", "Tipo": l.tipo,
+      "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento, "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)),
+      "Mapeado por": l.mapeado_por, "Data/hora": l.criado_em, "Possível duplicado": l._dup ? "sim" : "", "Observação": l.obs,
+      "Foto": l.foto_id && !l.foto_id.startsWith("demo:") ? `https://drive.google.com/file/d/${l.foto_id}/view` : ""}; });
+  const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
+  const wb = XLSX.utils.book_new();
+  const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
+  add(bob, "Bobinas", [28, 10, 11, 16, 13, 16, 34, 9, 24]);
+  add(lot, "Lotes", [11, 10, 28, 8, 10, 9, 12, 10, 9, 16, 19, 18, 20, 50]);
+  add(pes, "Quem mapeou", [20, 8, 9, 10]);
+  const d = new Date(), p = x => String(x).padStart(2, "0");
+  XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
+}
+
+// ---------------------------------------------------------------------
+setTipo(E.tipo);
+if (DEMO && !E.codigo) { $("eCod").placeholder = "1234 (demonstração)"; }
+iniciar();
+</script>
+</body>
+</html>
