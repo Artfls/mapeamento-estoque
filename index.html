@@ -752,7 +752,8 @@ function sugerir() {
     el.innerHTML = `<div class="b-warn">Bobina não encontrada no sistema. Escolha um cliente abaixo ou deixe vazio para ir para Pendências.</div>`;
     $("cCliLbl").innerHTML = 'Cliente desta bobina <span class="muted tiny">(opcional: vazio = vai para Pendências)</span>';
     if (!$("cCli").value) $("cCli").value = LS.get("ultCli", "");
-    chipsCliente("cCliChips", "cCli", LS.get("ultCli", "") ? [LS.get("ultCli", "")] : []);
+    if ($("cCli").value && !listaClientes().includes(normCli($("cCli").value))) { $("cCli").value = ""; LS.set("ultCli", ""); }
+    chipsCliente("cCliChips", "cCli");
     $("cCliBox").classList.remove("hidden");
   }
 }
