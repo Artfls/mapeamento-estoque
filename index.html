@@ -614,7 +614,8 @@ function calcular() {
   const bobinas = E.sistema.map(s => {
     const ls = porBob.get(s.bobina) || [];
     const saldo = num(s.saldo_kg);
-    let status = ls.length ? (saldo <= 0 ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
+    // Bobina cadastrada no app (manual) não tem saldo conhecido: achou lote = encontrada.
+    let status = ls.length ? (saldo <= 0 && !ehManual(s) ? "zero" : "ok") : (saldo > 0 ? "falta" : "vazia");
     return {
       bobina: s.bobina, inspecao: s.inspecao, cliente: normCli(s.cliente), ...splitCli(s.cliente), saldo, produto: prodLimpo(s.produto),
       manual: ehManual(s), movido: ehMovido(s), lotes: ls, peso: ls.reduce((t, l) => t + num(l.peso_kg), 0), status
@@ -857,7 +858,7 @@ function setTipoVisual() {
 const STATUS = {
   ok: ['<span class="badge b-ok">Encontrada</span>', "Encontrada"],
   falta: ['<span class="badge b-bad">Não encontrada</span>', "Não encontrada"],
-  zero: ['<span class="badge b-warn">Físico sem saldo</span>', "Achada no físico, saldo zero no sistema"],
+  zero: ['<span class="badge b-warn">Saldo zerado</span>', "Achada no físico, mas o saldo dela no sistema é zero"],
   vazia: ['<span class="badge b-mut">Sem saldo</span>', "Sem saldo e sem lote"]
 };
 
@@ -1102,7 +1103,8 @@ function renderPendencias(C, nDup) {
         ${tabelaLotes(filtrarLotes(f.lotes))}</div>`).join("") : '<div class="muted small">Nenhum. 👍</div>'}
     </div>
     <div class="sec card">
-      <h3>Achadas no físico, mas com saldo zero no sistema <span class="badge b-warn">${zero.length}</span></h3>
+      <h3>Achadas no físico, mas com saldo zerado no sistema <span class="badge b-warn">${zero.length}</span></h3>
+      <p class="small muted">A bobina existe na planilha do sistema, mas lá ela está com saldo 0. Vale conferir no sistema.</p>
       ${zero.length ? `<div class="tbl-wrap"><table><thead><tr><th></th><th></th><th>Bobina</th><th class="hide-sm">Inspeção</th><th class="num">Saldo sistema</th><th class="num">Lotes</th><th class="num">Peso mapeado</th><th>Status</th><th class="hide-sm">Quem</th></tr></thead>
         <tbody>${zero.map(b => linhaBobina(b)).join("")}</tbody></table></div>` : '<div class="muted small">Nenhuma.</div>'}
     </div>
