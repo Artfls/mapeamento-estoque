@@ -193,6 +193,10 @@ input,textarea,select,[contenteditable="true"]{caret-color:auto}
 .lib{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line2);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;color:var(--ink2)}
 .lib input{width:16px;height:16px;accent-color:var(--verde);margin:0;cursor:pointer}
 .lib.on{border-color:var(--verde);color:var(--verde-h);background:var(--verde-bg);font-weight:600}
+.exp-op{display:grid;gap:8px}
+.exp-op label{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;border:1px solid var(--line2);border-radius:10px;padding:10px 12px;cursor:pointer}
+.exp-op label.on{border-color:var(--verde);background:var(--verde-bg)}
+.exp-op input{width:18px;height:18px;accent-color:var(--verde);margin:0}
 .selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--verde);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:94vw;white-space:nowrap}
 .selbar button{white-space:nowrap}
 body.comsel main{padding-bottom:90px}
@@ -1602,7 +1606,36 @@ async function lerPlanilha(e) {
 // ---------------------------------------------------------------------
 //  Preencher a planilha original do sistema com o que foi achado em área
 // ---------------------------------------------------------------------
-function abrirPreencher() {
+// Filtros de exportação
+const FILTROS_EXP = [
+  ["tudo", "Exportar tudo", "Todas as bobinas e lançamentos"],
+  ["liberados", "Só os liberados para expedir", "Bobinas marcadas como liberadas"],
+  ["nao", "Só os não achados", "Bobinas com saldo e nenhum lançamento"],
+  ["parcial", "Só os parciais", "Achou alguma coisa, mas falta mais de 500 kg"],
+  ["ok", "Só os resolvidos", "Falta até 500 kg"],
+  ["acima", "Só os acima do saldo", "Achado passou do saldo do sistema"],
+  ["semsaldo", "Só os achados sem saldo", "Achados no físico com saldo zerado ou fora da planilha"]];
+function passaExp(b, k) {
+  if (k === "tudo") return true;
+  if (k === "liberados") return !!b._lib;
+  if (k === "acima") return b.status === "exced" && b.saldo > 0;
+  if (k === "semsaldo") return b.status === "exced" && b.saldo <= 0;
+  return b.status === k;
+}
+function escolherExportacao(titulo, aoEscolher) {
+  const C = calcular(), todas = C.bobinas.filter(b => b.status !== "vazia").concat(C.fora);
+  let sel = "tudo";
+  modal(`<div class="topo"><h3>${esc(titulo)}</h3><button onclick="fecharModal()">✕</button></div>
+    <div class="exp-op" id="expOp">${FILTROS_EXP.map(([k, n, d]) => { const c = todas.filter(b => passaExp(b, k)).length;
+      return `<label class="${k === sel ? "on" : ""}"><input type="radio" name="expF" value="${k}" ${k === sel ? "checked" : ""}><span><b>${n}</b><br><span class="small muted">${d}</span></span><span class="badge b-mut">${c}</span></label>`; }).join("")}</div>
+    <button class="pri" id="expOk" style="width:100%;margin-top:12px">Continuar</button>`);
+  $("expOp").querySelectorAll("input").forEach(i => i.onchange = () => { sel = i.value; $("expOp").querySelectorAll("label").forEach(l => l.classList.toggle("on", l.querySelector("input").checked)); });
+  $("expOk").onclick = () => aoEscolher(sel);
+}
+const sufixoExp = k => k === "tudo" ? "" : "_" + {liberados: "liberados", nao: "nao_achados", parcial: "parciais", ok: "resolvidos", acima: "acima_do_saldo", semsaldo: "sem_saldo"}[k];
+
+function abrirPreencher() { escolherExportacao("Preencher planilha do sistema", f => abrirPreencherArq(f)); }
+function abrirPreencherArq(filtro = "tudo") {
   modal(`<div class="topo"><h3>Preencher planilha do sistema</h3><button onclick="fecharModal()">✕</button></div>
     <div class="form">
       <p class="small muted" style="margin:0">Escolha a planilha exportada do sistema (a mesma que foi importada). O app devolve <b>o mesmo arquivo, com todas as colunas originais</b>, mais as colunas do inventário: achado, falta, status, o que foi encontrado e onde. Bobinas achadas sem saldo vão numa aba à parte.</p>
@@ -1611,7 +1644,7 @@ function abrirPreencher() {
   $("pfArq").onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     $("pfErr").textContent = "";
-    try { await sincronizar(); preencherPlanilha(XLSX.read(await f.arrayBuffer(), {type: "array", cellDates: true}), f.name); fecharModal(); toast("Planilha preenchida baixada"); }
+    try { await sincronizar(); preencherPlanilha(XLSX.read(await f.arrayBuffer(), {type: "array", cellDates: true}), f.name, filtro); fecharModal(); toast("Planilha preenchida baixada"); }
     catch (err) { $("pfErr").textContent = err.message || "Não foi possível ler o arquivo."; }
   };
 }
@@ -1624,7 +1657,7 @@ function resumoAchado(lotes) {
 const locaisDe = lotes => [...new Set(lotes.map(l => lerObs(l.obs).loc).filter(Boolean))].join(", ");
 const obsDe = lotes => lotes.map(l => lerObs(l.obs).desc).filter(Boolean).join(" | ");
 
-function preencherPlanilha(wb, nomeArq) {
+function preencherPlanilha(wb, nomeArq, filtro = "tudo") {
   const ws = wb.Sheets[wb.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: ""});
   while (rows.length && rows[rows.length - 1].every(c => c === "" || c === null)) rows.pop();
@@ -1639,7 +1672,12 @@ function preencherPlanilha(wb, nomeArq) {
   const novasCols = ["Achado (kg)", "Falta achar (kg)", "Acima do saldo (kg)", "Status inventário", "Liberado para expedir", "Lançamentos", "O que foi achado", "Localização", "Observações", "Etiquetas", "Mapeado por"];
   const tagsDe = lotes => [...new Set(lotes.flatMap(l => lerObs(l.obs).tags))].join(", ");
   const larg = rows[hi].length;
-  const saida = rows.map((r, i) => {
+  const saida = rows.filter((r, i) => {
+    if (i <= hi || filtro === "tudo") return true;
+    const bob = typeof r[iBob] === "number" ? String(Math.round(r[iBob])) : soDig(r[iBob]);
+    const b = bob && porBob.get(bob);
+    return b && passaExp(b, filtro);
+  }).map((r, i) => {
     const linha = r.slice(); while (linha.length < larg) linha.push("");
     if (i < hi) return linha;
     if (i === hi) return linha.concat(novasCols);
@@ -1657,14 +1695,15 @@ function preencherPlanilha(wb, nomeArq) {
   XLSX.utils.book_append_sheet(out, nws, (wb.SheetNames[0] || "Planilha").slice(0, 31));
   // bobinas achadas que não estão no arquivo ou estão sem saldo
   const noArq = new Set(rows.slice(hi + 1).map(r => typeof r[iBob] === "number" ? String(Math.round(r[iBob])) : soDig(r[iBob])));
-  const sem = C.bobinas.filter(b => b.lotes.length && (b.saldo <= 0 || !noArq.has(b.bobina))).concat(C.fora);
+  const sem = C.bobinas.filter(b => b.lotes.length && (b.saldo <= 0 || !noArq.has(b.bobina))).concat(C.fora).filter(b => passaExp(b, filtro));
   const semRows = sem.map(b => ({"Bobina": b.bobina, "Situação": b.fora ? "não existe na lista do sistema" : !noArq.has(b.bobina) ? "não está neste arquivo" : "saldo zerado",
     "Unidade": b.unidade || "", "Achado (kg)": Math.round(b.achado), "Lançamentos": b.lotes.length, "O que foi achado": resumoAchado(b.lotes),
     "Localização": locaisDe(b.lotes), "Observações": obsDe(b.lotes), "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
   const ws2 = XLSX.utils.json_to_sheet(semRows.length ? semRows : [{"": "Nenhuma bobina achada sem saldo"}]);
   ws2["!cols"] = [10, 30, 12, 12, 11, 60, 24, 30, 18].map(w => ({wch: w}));
   XLSX.utils.book_append_sheet(out, ws2, "Achado sem saldo");
-  const lot = C.lotes.slice().sort((a, b) => a.bobina.localeCompare(b.bobina) || a.criado_em.localeCompare(b.criado_em)).map(l => ({
+  const bobsOk = new Set([...porBob.values()].filter(b => passaExp(b, filtro)).map(b => b.bobina));
+  const lot = C.lotes.filter(l => filtro === "tudo" || bobsOk.has(l.bobina)).sort((a, b) => a.bobina.localeCompare(b.bobina) || a.criado_em.localeCompare(b.criado_em)).map(l => ({
     "Bobina": l.bobina, "Lote": `${l.bobina}.${l._seq}`, "Tipo": l.tipo, "Medidas": dimTexto(l), "Peso (kg)": num(l.peso_kg),
     "Localização": lerObs(l.obs).loc, "Descrição": lerObs(l.obs).desc, "Etiquetas": lerObs(l.obs).tags.join(", "), "Mapeado por": l.mapeado_por,
     "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4")}));
@@ -1672,21 +1711,24 @@ function preencherPlanilha(wb, nomeArq) {
   ws3["!cols"] = [10, 10, 8, 26, 10, 22, 30, 16, 17].map(w => ({wch: w}));
   XLSX.utils.book_append_sheet(out, ws3, "Lançamentos");
   const base = String(nomeArq || "planilha").replace(/\.(xlsx?|csv)$/i, "");
-  XLSX.writeFile(out, `${base}_preenchida.xlsx`);
+  XLSX.writeFile(out, `${base}_preenchida${sufixoExp(filtro)}.xlsx`);
 }
 
 // ---------------------------------------------------------------------
 //  Exportar para Excel
 // ---------------------------------------------------------------------
-function exportar() {
+function exportar(filtro) {
+  if (!filtro) return escolherExportacao("Baixar Excel", f => { fecharModal(); exportar(f); });
   const C = calcular();
   const t3 = kg => Math.round(kg) / 1000;
-  const bob = C.bobinas.filter(b => b.status !== "vazia").concat(C.fora).sort((a, b) => b.falta - a.falta || b.exced - a.exced).map(b => ({
+  const bobsF = C.bobinas.filter(b => b.status !== "vazia").concat(C.fora).filter(b => passaExp(b, filtro));
+  const setF = new Set(bobsF.map(b => b.bobina));
+  const bob = bobsF.sort((a, b) => b.falta - a.falta || b.exced - a.exced).map(b => ({
     "Grupo": b.fora ? "(fora do sistema)" : b.grupo, "Unidade": b.unidade, "Bobina": b.bobina, "Inspeção": b.inspecao,
     "Saldo sistema (t)": t3(b.saldo), "Achado (t)": t3(b.achado), "Resolvido (t)": t3(b.resolvido), "Falta achar (t)": t3(b.falta), "Excedente (t)": t3(b.exced),
     "Status": STATUS[b.status][1], "Liberado para expedir": b._lib || "", "Lançamentos": b.lotes.length, "Origem": b.fora ? "fora do sistema" : b.manual ? "manual" : "sistema",
     "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
-  const lot = C.lotes.map(l => { const s = C.sis.get(l.bobina);
+  const lot = C.lotes.filter(l => filtro === "tudo" || setF.has(l.bobina)).map(l => { const s = C.sis.get(l.bobina);
     const gu = s ? splitCli(s.cliente) : {grupo: "(fora do sistema)", unidade: ""};
     return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Grupo": gu.grupo, "Unidade": gu.unidade, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
       "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
@@ -1701,7 +1743,7 @@ function exportar() {
   add(lot, "Lotes mapeados", [11, 10, 12, 12, 30, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
   add(pes, "Quem mapeou", [20, 8, 9, 10]);
   const d = new Date(), p = x => String(x).padStart(2, "0");
-  XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`);
+  XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}${sufixoExp(filtro)}.xlsx`);
 }
 
 // ---------------------------------------------------------------------
