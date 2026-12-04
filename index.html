@@ -301,6 +301,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   <div class="menu hidden" id="menu">
     <button data-m="importar">Importar planilha do sistema</button>
     <button data-m="exportar">Exportar para Excel</button>
+    <button data-m="preencher">Preencher planilha do sistema</button>
     <button data-m="atualizar">Atualizar agora</button>
     <button data-m="nome">Trocar meu nome</button>
     <button data-m="novo">Começar novo mapeamento…</button>
@@ -369,7 +370,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
 
     <!-- ---------- PAINEL ---------- -->
     <section id="painel" class="hidden">
-      <div class="ptopo"><div class="gchips" id="gChips"></div><button class="pri" id="btnExcel">⬇ Baixar Excel</button></div>
+      <div class="ptopo"><div class="gchips" id="gChips"></div><button id="btnPreencher" title="Devolve a planilha do sistema com as colunas do inventário">📄 Preencher planilha do sistema</button><button class="pri" id="btnExcel">⬇ Baixar Excel</button></div>
       <div class="abas" id="abas">
         <button data-a="planilha">Planilha</button>
         <button data-a="semsaldo">Sem saldo <span id="nSem" class="badge b-exc"></span></button>
@@ -767,7 +768,7 @@ document.addEventListener("click", () => $("menu").classList.add("hidden"));
 $("menu").onclick = e => {
   const m = e.target.dataset.m; if (!m) return;
   $("menu").classList.add("hidden");
-  ({importar: abrirImportar, exportar: exportar, atualizar: () => { sincronizar(false); processarFila(); },
+  ({importar: abrirImportar, exportar: exportar, preencher: abrirPreencher, atualizar: () => { sincronizar(false); processarFila(); },
     nome: trocarNome, novo: novoMapeamento, sair: () => { if (confirm("Sair deste aparelho? Será preciso digitar o código de novo.")) sair(); }})[m]();
 };
 
@@ -1328,6 +1329,7 @@ function novoLancamento(bob) {
 
 document.querySelectorAll("#abas button").forEach(b => b.onclick = () => { E.aba = b.dataset.a; renderPainel(); window.scrollTo(0, 0); });
 $("btnExcel").onclick = () => exportar();
+$("btnPreencher").onclick = () => abrirPreencher();
 
 // ---------------------------------------------------------------------
 //  Ações do painel
@@ -1537,6 +1539,81 @@ async function lerPlanilha(e) {
       } catch (err) { $("iErr").textContent = err.message; $("iOk").disabled = false; $("iOk").textContent = "Importar"; }
     };
   } catch (err) { $("iPrev").innerHTML = ""; $("iErr").textContent = err.message || "Não foi possível ler o arquivo."; }
+}
+
+// ---------------------------------------------------------------------
+//  Preencher a planilha original do sistema com o que foi achado em área
+// ---------------------------------------------------------------------
+function abrirPreencher() {
+  modal(`<div class="topo"><h3>Preencher planilha do sistema</h3><button onclick="fecharModal()">✕</button></div>
+    <div class="form">
+      <p class="small muted" style="margin:0">Escolha a planilha exportada do sistema (a mesma que foi importada). O app devolve <b>o mesmo arquivo, com todas as colunas originais</b>, mais as colunas do inventário: achado, falta, status, o que foi encontrado e onde. Bobinas achadas sem saldo vão numa aba à parte.</p>
+      <input type="file" id="pfArq" accept=".xls,.xlsx,.csv">
+      <div class="err" id="pfErr"></div></div>`);
+  $("pfArq").onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $("pfErr").textContent = "";
+    try { await sincronizar(); preencherPlanilha(XLSX.read(await f.arrayBuffer(), {type: "array", cellDates: true}), f.name); fecharModal(); toast("Planilha preenchida baixada"); }
+    catch (err) { $("pfErr").textContent = err.message || "Não foi possível ler o arquivo."; }
+  };
+}
+
+function resumoAchado(lotes) {
+  const g = new Map();
+  lotes.forEach(l => { const k = l.tipo + "|" + dimTexto(l); const x = g.get(k) || {tipo: l.tipo, dim: dimTexto(l), n: 0, kg: 0}; x.n++; x.kg += num(l.peso_kg); g.set(k, x); });
+  return [...g.values()].map(x => `${x.n}× ${x.tipo} ${x.dim} = ${Math.round(x.kg).toLocaleString("pt-BR")} kg`).join("; ");
+}
+const locaisDe = lotes => [...new Set(lotes.map(l => lerObs(l.obs).loc).filter(Boolean))].join(", ");
+const obsDe = lotes => lotes.map(l => lerObs(l.obs).desc).filter(Boolean).join(" | ");
+
+function preencherPlanilha(wb, nomeArq) {
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: ""});
+  while (rows.length && rows[rows.length - 1].every(c => c === "" || c === null)) rows.pop();
+  const hi = rows.findIndex(r => r.some(c => /bobina/.test(normH(c))));
+  if (hi < 0) throw new Error("Não achei a coluna de bobina no arquivo.");
+  const H = rows[hi].map(normH);
+  const CURTO = {ok: "Resolvida", parcial: "Parcial", nao: "Não achada", vazia: "Sem saldo"};
+  const stCurto = b => b.status === "exced" ? (b.saldo > 0 ? "Acima do saldo" : "Achada sem saldo") : CURTO[b.status];
+  const iB = H.findIndex(h => /^n.? ?bobina$/.test(h) || h === "bobina"); const iBob = iB >= 0 ? iB : H.findIndex(h => /bobina/.test(h));
+  const C = calcular();
+  const porBob = new Map(C.bobinas.map(b => [b.bobina, b])); C.fora.forEach(f => porBob.set(f.bobina, f));
+  const novasCols = ["Achado (kg)", "Falta achar (kg)", "Acima do saldo (kg)", "Status inventário", "Lançamentos", "O que foi achado", "Localização", "Observações", "Mapeado por"];
+  const larg = rows[hi].length;
+  const saida = rows.map((r, i) => {
+    const linha = r.slice(); while (linha.length < larg) linha.push("");
+    if (i < hi) return linha;
+    if (i === hi) return linha.concat(novasCols);
+    const bob = typeof r[iBob] === "number" ? String(Math.round(r[iBob])) : soDig(r[iBob]);
+    const b = bob && porBob.get(bob);
+    if (!bob) return linha;
+    if (!b) return linha.concat(["", "", "", "Não importada no app", "", "", "", "", ""]);
+    return linha.concat([Math.round(b.achado), Math.round(b.falta), Math.round(b.exced),
+      stCurto(b), b.lotes.length || "", resumoAchado(b.lotes), locaisDe(b.lotes), obsDe(b.lotes),
+      [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")]);
+  });
+  const nws = XLSX.utils.aoa_to_sheet(saida);
+  nws["!cols"] = saida[hi].map((h, j) => ({wch: j >= larg ? [12, 14, 14, 18, 11, 60, 24, 30, 18][j - larg] : Math.min(30, Math.max(8, String(h).length + 2))}));
+  const out = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(out, nws, (wb.SheetNames[0] || "Planilha").slice(0, 31));
+  // bobinas achadas que não estão no arquivo ou estão sem saldo
+  const noArq = new Set(rows.slice(hi + 1).map(r => typeof r[iBob] === "number" ? String(Math.round(r[iBob])) : soDig(r[iBob])));
+  const sem = C.bobinas.filter(b => b.lotes.length && (b.saldo <= 0 || !noArq.has(b.bobina))).concat(C.fora);
+  const semRows = sem.map(b => ({"Bobina": b.bobina, "Situação": b.fora ? "não existe na lista do sistema" : !noArq.has(b.bobina) ? "não está neste arquivo" : "saldo zerado",
+    "Unidade": b.unidade || "", "Achado (kg)": Math.round(b.achado), "Lançamentos": b.lotes.length, "O que foi achado": resumoAchado(b.lotes),
+    "Localização": locaisDe(b.lotes), "Observações": obsDe(b.lotes), "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
+  const ws2 = XLSX.utils.json_to_sheet(semRows.length ? semRows : [{"": "Nenhuma bobina achada sem saldo"}]);
+  ws2["!cols"] = [10, 30, 12, 12, 11, 60, 24, 30, 18].map(w => ({wch: w}));
+  XLSX.utils.book_append_sheet(out, ws2, "Achado sem saldo");
+  const lot = C.lotes.slice().sort((a, b) => a.bobina.localeCompare(b.bobina) || a.criado_em.localeCompare(b.criado_em)).map(l => ({
+    "Bobina": l.bobina, "Lote": `${l.bobina}.${l._seq}`, "Tipo": l.tipo, "Medidas": dimTexto(l), "Peso (kg)": num(l.peso_kg),
+    "Localização": lerObs(l.obs).loc, "Descrição": lerObs(l.obs).desc, "Mapeado por": l.mapeado_por,
+    "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4")}));
+  const ws3 = XLSX.utils.json_to_sheet(lot.length ? lot : [{"": "sem lançamentos"}]);
+  ws3["!cols"] = [10, 10, 8, 26, 10, 22, 30, 16, 17].map(w => ({wch: w}));
+  XLSX.utils.book_append_sheet(out, ws3, "Lançamentos");
+  const base = String(nomeArq || "planilha").replace(/\.(xlsx?|csv)$/i, "");
+  XLSX.writeFile(out, `${base}_preenchida.xlsx`);
 }
 
 // ---------------------------------------------------------------------
