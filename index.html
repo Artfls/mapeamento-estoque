@@ -184,6 +184,7 @@ input,textarea,select,[contenteditable="true"]{caret-color:auto}
 .etq-op.on{border-color:var(--verde);color:var(--verde-h);background:var(--verde-bg)}
 .etqs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .etq{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;letter-spacing:.02em;padding:2px 9px;border-radius:999px;background:var(--info-bg);color:var(--info);margin-left:6px;white-space:nowrap}
+.etq-exp{background:var(--verde-bg);color:var(--verde-h)}
 .etqs .etq{margin-left:0;font-size:12px;padding:4px 10px}
 .etq-rm button{border:0;background:none;color:inherit;padding:0 0 0 2px;font-size:14px;line-height:1;opacity:0;transition:opacity .12s}
 .etq-rm:hover button{opacity:1}
@@ -325,7 +326,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   </header>
   <div class="menu hidden" id="menu">
     <button data-m="importar">Importar planilha do sistema</button>
-    <button data-m="exportar">Exportar para Excel</button>
+    <button data-m="exportar">Relatório em Excel</button>
     <button data-m="preencher">Preencher planilha do sistema</button>
     <button data-m="atualizar">Atualizar agora</button>
     <button data-m="nome">Trocar meu nome</button>
@@ -395,7 +396,7 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
 
     <!-- ---------- PAINEL ---------- -->
     <section id="painel" class="hidden">
-      <div class="ptopo"><div class="gchips" id="gChips"></div><button id="btnPreencher" title="Devolve a planilha do sistema com as colunas do inventário">📄 Preencher planilha do sistema</button><button class="pri" id="btnExcel">⬇ Baixar Excel</button></div>
+      <div class="ptopo"><div class="gchips" id="gChips"></div><button id="btnPreencher" title="Devolve a planilha do sistema com as colunas do inventário">📄 Preencher planilha do sistema</button><button class="pri" id="btnExcel">⬇ Relatório Excel</button></div>
       <div class="abas" id="abas">
         <button data-a="planilha">Planilha</button>
         <button data-a="semsaldo">Sem saldo <span id="nSem" class="badge b-exc"></span></button>
@@ -532,7 +533,7 @@ async function marcarLiberado(bob, on) {
 }
 
 const SEP_LOC = " — ";
-const ETIQUETAS = ["SEM SALDO", "TROCAR ETIQUETA", "PROGRAMAR", "DEVOLVER"];
+const ETIQUETAS = ["EXPEDIR", "SEM SALDO", "TROCAR ETIQUETA", "PROGRAMAR", "DEVOLVER"];
 function lerObs(obs) {
   let t = String(obs || "");
   const tags = []; t = t.replace(/\s*\[#([^\]]+)\]/g, (m, g) => { tags.push(g.trim()); return ""; }).trim();
@@ -541,7 +542,7 @@ function lerObs(obs) {
   return i < 0 ? {loc: r.trim(), desc: "", tags} : {loc: r.slice(0, i).trim(), desc: r.slice(i + SEP_LOC.length).trim(), tags};
 }
 const montarObs = (loc, desc, tags = []) => ((loc ? "📍 " + loc + (desc ? SEP_LOC + desc : "") : desc) + tags.map(t => ` [#${t}]`).join("")).trim();
-const tagsHtml = tags => tags.map(t => `<span class="etq">${esc(t)}</span>`).join("");
+const tagsHtml = tags => tags.map(t => `<span class="etq ${t === "EXPEDIR" ? "etq-exp" : ""}">${esc(t)}</span>`).join("");
 const dimTexto = l => [l.espessura, l.largura, l.tipo !== "SLITER" ? l.comprimento : ""].filter(Boolean).join(" × ");
 
 function toast(msg, ms = 2600) {
@@ -1717,33 +1718,145 @@ function preencherPlanilha(wb, nomeArq, filtro = "tudo") {
 // ---------------------------------------------------------------------
 //  Exportar para Excel
 // ---------------------------------------------------------------------
-function exportar(filtro) {
-  if (!filtro) return escolherExportacao("Baixar Excel", f => { fecharModal(); exportar(f); });
+// ---------------------------------------------------------------------
+//  Relatório formatado (ExcelJS, carregado só na hora de exportar)
+// ---------------------------------------------------------------------
+function carregarExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise((ok, erro) => { const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"; sc.onload = ok; sc.onerror = () => erro(new Error("Não foi possível carregar o gerador de Excel. Verifique a internet."));
+    document.head.appendChild(sc); });
+}
+const NOME_FILTRO = {tudo: "Todas as bobinas", liberados: "Liberadas para expedir", nao: "Não achadas", parcial: "Parciais", ok: "Resolvidas", acima: "Acima do saldo", semsaldo: "Achadas sem saldo"};
+const ST_REL = b => b.status === "exced" ? (b.saldo > 0 ? "Acima do saldo" : "Achada sem saldo") : {ok: "Resolvida", parcial: "Parcial", nao: "Não achada", vazia: "Sem saldo"}[b.status];
+const COR_ST = {"Resolvida": ["E3F4EA", "17784A"], "Parcial": ["FFF2D2", "8A5200"], "Não achada": ["FDE7E5", "B42318"], "Acima do saldo": ["EFE7FF", "6B3FC4"], "Achada sem saldo": ["EFE7FF", "6B3FC4"]};
+
+async function exportar(filtro) {
+  if (!filtro) return escolherExportacao("Relatório em Excel", f => { fecharModal(); exportar(f); });
+  try { await carregarExcelJS(); } catch (e) { return toast(e.message); }
+  toast("Gerando relatório…");
   const C = calcular();
-  const t3 = kg => Math.round(kg) / 1000;
-  const bobsF = C.bobinas.filter(b => b.status !== "vazia").concat(C.fora).filter(b => passaExp(b, filtro));
-  const setF = new Set(bobsF.map(b => b.bobina));
-  const bob = bobsF.sort((a, b) => b.falta - a.falta || b.exced - a.exced).map(b => ({
-    "Grupo": b.fora ? "(fora do sistema)" : b.grupo, "Unidade": b.unidade, "Bobina": b.bobina, "Inspeção": b.inspecao,
-    "Saldo sistema (t)": t3(b.saldo), "Achado (t)": t3(b.achado), "Resolvido (t)": t3(b.resolvido), "Falta achar (t)": t3(b.falta), "Excedente (t)": t3(b.exced),
-    "Status": STATUS[b.status][1], "Liberado para expedir": b._lib || "", "Lançamentos": b.lotes.length, "Origem": b.fora ? "fora do sistema" : b.manual ? "manual" : "sistema",
-    "Mapeado por": [...new Set(b.lotes.map(l => l.mapeado_por))].join(", ")}));
-  const lot = C.lotes.filter(l => filtro === "tudo" || setF.has(l.bobina)).map(l => { const s = C.sis.get(l.bobina);
-    const gu = s ? splitCli(s.cliente) : {grupo: "(fora do sistema)", unidade: ""};
-    return {"Lote": `${l.bobina}.${l._seq}`, "Bobina": l.bobina, "Grupo": gu.grupo, "Unidade": gu.unidade, "Cliente": s ? normCli(s.cliente) : "(fora do sistema)",
-      "Inspeção": s ? s.inspecao : "", "Tipo": l.tipo, "Espessura": l.espessura, "Largura": l.largura, "Comprimento": l.comprimento,
-      "Peso (kg)": num(l.peso_kg), "Peso (t)": t3(num(l.peso_kg)), "Saldo da bobina no sistema (t)": s ? t3(num(s.saldo_kg)) : "",
-      "Mapeado por": l.mapeado_por, "Data/hora": String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4"), "Localização": lerObs(l.obs).loc, "Descrição": lerObs(l.obs).desc, "Etiquetas": lerObs(l.obs).tags.join(", ")}; })
-    .sort((a, b) => (a.Cliente.startsWith("(") - b.Cliente.startsWith("(")) || a.Grupo.localeCompare(b.Grupo) ||
-      ((a.Unidade === A_DEFINIR) - (b.Unidade === A_DEFINIR)) || a.Unidade.localeCompare(b.Unidade) || a.Bobina.localeCompare(b.Bobina) || a.Lote.localeCompare(b.Lote, "pt", {numeric: true}));
-  const pes = C.pessoas.map(p => ({"Pessoa": p.nome, "Lotes": p.lotes, "Bobinas": p.bobinas.size, "Peso (t)": t3(p.peso)}));
-  const wb = XLSX.utils.book_new();
-  const add = (dados, nome, larg) => { const ws = XLSX.utils.json_to_sheet(dados.length ? dados : [{"": "sem dados"}]); ws["!cols"] = larg.map(w => ({wch: w})); XLSX.utils.book_append_sheet(wb, ws, nome); };
-  add(bob, "Saldo por bobina", [16, 12, 10, 11, 15, 11, 13, 14, 13, 30, 12, 15, 24]);
-  add(lot, "Lotes mapeados", [11, 10, 12, 12, 30, 11, 8, 10, 9, 12, 10, 9, 14, 18, 17, 18, 36]);
-  add(pes, "Quem mapeou", [20, 8, 9, 10]);
-  const d = new Date(), p = x => String(x).padStart(2, "0");
-  XLSX.writeFile(wb, `mapeamento_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}${sufixoExp(filtro)}.xlsx`);
+  const grupos = [...new Set(C.bobinas.map(b => b.grupo))];
+  const nomeG = E.fGrupo || (grupos.length === 1 ? grupos[0] : "Inventário");
+  const doG = b => !E.fGrupo || b.grupo === E.fGrupo || b.fora;
+  const todas = C.bobinas.filter(b => b.status !== "vazia" && doG(b)).concat(E.fGrupo ? [] : C.fora);
+  const bobs = todas.filter(b => passaExp(b, filtro)).sort((a, b) => (!!a.fora - !!b.fora) || (a.saldo <= 0) - (b.saldo <= 0) || ((a.unidade === A_DEFINIR) - (b.unidade === A_DEFINIR)) || (a.unidade || "").localeCompare(b.unidade || "") || b.falta - a.falta || b.exced - a.exced);
+  const set = new Set(bobs.map(b => b.bobina));
+  const lotes = C.lotes.filter(l => set.has(l.bobina)).sort((a, b) => a.bobina.localeCompare(b.bobina) || a.criado_em.localeCompare(b.criado_em));
+  const tagsDe = ls => [...new Set(ls.flatMap(l => lerObs(l.obs).tags))].join(", ");
+  const locsDe = ls => [...new Set(ls.map(l => lerObs(l.obs).loc).filter(Boolean))].join(", ");
+  const hoje = new Date(), dataTxt = hoje.toLocaleDateString("pt-BR"), horaTxt = hoje.toLocaleTimeString("pt-BR", {hour: "2-digit", minute: "2-digit"});
+
+  const VERDE = "1F7A4A", VERDE_CL = "E8F5EE", CINZA = "F4F6F5", BORDA = {style: "thin", color: {argb: "FFDADFDC"}};
+  const wb = new ExcelJS.Workbook(); wb.creator = "Inventory Guardian"; wb.created = hoje;
+  const fill = c => ({type: "pattern", pattern: "solid", fgColor: {argb: "FF" + c}});
+  const cab = (ws, linha, cols) => {
+    const r = ws.getRow(linha); r.values = cols; r.height = 26;
+    r.eachCell(c => { c.fill = fill(VERDE); c.font = {bold: true, color: {argb: "FFFFFFFF"}, size: 11}; c.alignment = {vertical: "middle", horizontal: "center", wrapText: true}; c.border = {bottom: BORDA}; });
+  };
+  const titulo = (ws, txt, sub, ncols) => {
+    ws.mergeCells(1, 1, 1, ncols); ws.mergeCells(2, 1, 2, ncols);
+    const t = ws.getCell(1, 1); t.value = txt; t.font = {bold: true, size: 18, color: {argb: "FF" + VERDE}}; t.alignment = {vertical: "middle"};
+    const s = ws.getCell(2, 1); s.value = sub; s.font = {size: 10, color: {argb: "FF6B7570"}};
+    ws.getRow(1).height = 30; ws.getRow(2).height = 18;
+  };
+  const sub = `${NOME_FILTRO[filtro]} · gerado em ${dataTxt} às ${horaTxt} por ${E.nome}`;
+  const pagina = ws => { ws.pageSetup = {orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: {left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2}};
+    ws.headerFooter.oddFooter = `&L&8Relatório ${nomeG} · ${dataTxt}&R&8Página &P de &N`; };
+
+  // ---- Resumo ----
+  const rs = wb.addWorksheet("Resumo", {views: [{showGridLines: false}]});
+  rs.columns = [{width: 34}, {width: 18}, {width: 18}, {width: 18}, {width: 14}];
+  titulo(rs, `Relatório ${nomeG}`, sub, 5);
+  const comSaldo = bobs.filter(b => b.saldo > 0), r = somar(comSaldo);
+  const semS = bobs.filter(b => b.saldo <= 0), semKg = semS.reduce((t, b) => t + b.achado, 0);
+  const kpis = [["Saldo da planilha (t)", r.saldo / 1000], ["Achado dentro do saldo (t)", r.resolvido / 1000], ["Falta achar (t)", r.falta / 1000],
+    ["Saldo fechado", r.saldo ? r.resolvido / r.saldo : 0], ["Acima do saldo (t)", comSaldo.reduce((t, b) => t + b.exced, 0) / 1000],
+    ["Achado sem saldo (t)", semKg / 1000], ["Bobinas no relatório", bobs.length], ["Liberadas para expedir", bobs.filter(b => b._lib).length]];
+  let ln = 4;
+  rs.getCell(ln, 1).value = "Indicadores"; rs.getCell(ln, 1).font = {bold: true, size: 12, color: {argb: "FF" + VERDE}}; ln++;
+  kpis.forEach(([k, v], i) => {
+    const a = rs.getCell(ln, 1), b = rs.getCell(ln, 2); a.value = k; b.value = v;
+    b.numFmt = k === "Saldo fechado" ? "0%" : /\(t\)/.test(k) ? "#,##0.000" : "0";
+    [a, b].forEach(c => { c.fill = fill(i % 2 ? "FFFFFF" : CINZA); c.border = {bottom: BORDA}; });
+    a.font = {color: {argb: "FF3B4540"}}; b.font = {bold: true, size: 12}; b.alignment = {horizontal: "right"}; rs.getRow(ln).height = 20; ln++;
+  });
+  ln++;
+  rs.getCell(ln, 1).value = "Bobinas por status"; rs.getCell(ln, 1).font = {bold: true, size: 12, color: {argb: "FF" + VERDE}}; ln++;
+  cab(rs, ln, ["Status", "Bobinas", "Saldo (t)", "Achado (t)", ""]); rs.getCell(ln, 5).fill = fill("FFFFFF"); ln++;
+  ["Resolvida", "Parcial", "Não achada", "Acima do saldo", "Achada sem saldo"].forEach(st => {
+    const g = bobs.filter(b => ST_REL(b) === st); if (!g.length) return;
+    const row = rs.getRow(ln); row.values = [st, g.length, g.reduce((t, b) => t + b.saldo, 0) / 1000, g.reduce((t, b) => t + b.achado, 0) / 1000];
+    const [bg, fg] = COR_ST[st]; row.getCell(1).fill = fill(bg); row.getCell(1).font = {bold: true, color: {argb: "FF" + fg}};
+    [3, 4].forEach(c => row.getCell(c).numFmt = "#,##0.000"); for (let c = 1; c <= 4; c++) row.getCell(c).border = {bottom: BORDA}; ln++;
+  });
+  const unids = new Map(); comSaldo.forEach(b => { const u = b.unidade || b.grupo; if (!unids.has(u)) unids.set(u, []); unids.get(u).push(b); });
+  if (unids.size) {
+    ln++; rs.getCell(ln, 1).value = "Por unidade"; rs.getCell(ln, 1).font = {bold: true, size: 12, color: {argb: "FF" + VERDE}}; ln++;
+    cab(rs, ln, ["Unidade", "Saldo (t)", "Achado no saldo (t)", "Falta (t)", "Fechado"]); ln++;
+    [...unids.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([u, g], i) => { const x = somar(g);
+      const row = rs.getRow(ln); row.values = [u, x.saldo / 1000, x.resolvido / 1000, x.falta / 1000, x.saldo ? x.resolvido / x.saldo : 0];
+      [2, 3, 4].forEach(c => row.getCell(c).numFmt = "#,##0.000"); row.getCell(5).numFmt = "0%";
+      for (let c = 1; c <= 5; c++) { row.getCell(c).fill = fill(i % 2 ? "FFFFFF" : CINZA); row.getCell(c).border = {bottom: BORDA}; } ln++; });
+  }
+  pagina(rs);
+
+  // ---- Bobinas ----
+  const ws = wb.addWorksheet("Bobinas", {views: [{state: "frozen", ySplit: 4, showGridLines: false}]});
+  const colsB = [["Bobina", 12], ["Unidade", 16], ["Produto", 30], ["Saldo (t)", 11], ["Achado (t)", 11], ["Falta (t)", 11], ["Acima do saldo (t)", 13],
+    ["Status", 16], ["Liberado para expedir", 17], ["Etiquetas", 22], ["Localização", 24], ["Lanç.", 7]];
+  ws.columns = colsB.map(([, w]) => ({width: w}));
+  titulo(ws, `Relatório ${nomeG} · Bobinas`, sub, colsB.length);
+  cab(ws, 4, colsB.map(c => c[0]));
+  bobs.forEach((b, i) => {
+    const st = ST_REL(b);
+    const row = ws.addRow([+b.bobina || b.bobina, b.fora ? "Fora da planilha" : (b.unidade || b.grupo), b.produto || "", b.saldo / 1000, b.achado / 1000, b.falta / 1000,
+      b.exced / 1000, st, b._lib ? "Sim · " + b._lib : "", tagsDe(b.lotes), locsDe(b.lotes), b.lotes.length || ""]);
+    row.height = 18;
+    row.eachCell({includeEmpty: true}, (c, n) => { c.border = {bottom: BORDA}; c.alignment = {vertical: "middle", wrapText: n >= 10}; if (i % 2) c.fill = fill(CINZA); });
+    [4, 5, 6, 7].forEach(n => row.getCell(n).numFmt = '#,##0.000;-#,##0.000;"–"');
+    row.getCell(1).font = {bold: true}; row.getCell(1).numFmt = "0"; row.getCell(1).alignment = {horizontal: "left", vertical: "middle"};
+    const [bg, fg] = COR_ST[st] || ["FFFFFF", "333333"]; const sc = row.getCell(8);
+    sc.fill = fill(bg); sc.font = {bold: true, color: {argb: "FF" + fg}}; sc.alignment = {horizontal: "center", vertical: "middle"};
+    if (b._lib) { const lc = row.getCell(9); lc.fill = fill(VERDE_CL); lc.font = {bold: true, color: {argb: "FF" + VERDE}}; }
+    if (b.exced > 0) row.getCell(7).font = {bold: true, color: {argb: "FF6B3FC4"}};
+    row.getCell(12).alignment = {horizontal: "center"};
+  });
+  const tot = ws.addRow(["TOTAL", "", `${bobs.length} bobina(s)`, ...[4, 5, 6, 7].map(n => ({formula: `SUM(${String.fromCharCode(64 + n)}5:${String.fromCharCode(64 + n)}${4 + bobs.length})`})), "", "", "", "", ""]);
+  tot.height = 22; tot.eachCell({includeEmpty: true}, (c, n) => { if (n > colsB.length) return; c.font = {bold: true}; c.fill = fill(VERDE_CL); c.border = {top: {style: "medium", color: {argb: "FF" + VERDE}}}; });
+  [4, 5, 6, 7].forEach(n => tot.getCell(n).numFmt = "#,##0.000");
+  if (bobs.length) ws.autoFilter = {from: {row: 4, column: 1}, to: {row: 4 + bobs.length, column: colsB.length}};
+  ws.pageSetup.printTitlesRow = "4:4"; pagina(ws);
+
+  // ---- Lançamentos ----
+  const wl = wb.addWorksheet("Lançamentos", {views: [{state: "frozen", ySplit: 4, showGridLines: false}]});
+  const colsL = [["Bobina", 11], ["Lote", 11], ["Unidade", 14], ["Tipo", 9], ["Medidas", 28], ["Peso (kg)", 12], ["Localização", 24], ["Etiquetas", 24], ["Mapeado por", 16], ["Data", 16]];
+  wl.columns = colsL.map(([, w]) => ({width: w}));
+  titulo(wl, `Relatório ${nomeG} · Lançamentos`, sub, colsL.length);
+  cab(wl, 4, colsL.map(c => c[0]));
+  lotes.forEach((l, i) => {
+    const s = C.sis.get(l.bobina), o = lerObs(l.obs);
+    const row = wl.addRow([+l.bobina || l.bobina, `${l.bobina}.${l._seq}`, s ? (splitCli(s.cliente).unidade || splitCli(s.cliente).grupo) : "Fora da planilha", l.tipo, dimTexto(l), num(l.peso_kg),
+      o.loc, o.tags.join(", "), l.mapeado_por, String(l.criado_em).replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}).*/, "$3/$2/$1 $4")]);
+    row.height = 18;
+    row.eachCell({includeEmpty: true}, c => { c.border = {bottom: BORDA}; c.alignment = {vertical: "middle"}; if (i % 2) c.fill = fill(CINZA); });
+    row.getCell(1).numFmt = "0"; row.getCell(1).font = {bold: true}; row.getCell(1).alignment = {horizontal: "left", vertical: "middle"};
+    row.getCell(6).numFmt = "#,##0"; row.getCell(4).alignment = {horizontal: "center", vertical: "middle"};
+    row.getCell(7).alignment = {indent: 1, vertical: "middle"};
+    if (o.tags.includes("EXPEDIR")) { const tc = row.getCell(8); tc.font = {bold: true, color: {argb: "FF" + VERDE}}; }
+  });
+  const totL = wl.addRow(["TOTAL", `${lotes.length} lanç.`, "", "", "", {formula: `SUM(F5:F${4 + lotes.length})`}, "", "", "", ""]);
+  totL.eachCell({includeEmpty: true}, (c, n) => { if (n > colsL.length) return; c.font = {bold: true}; c.fill = fill(VERDE_CL); c.border = {top: {style: "medium", color: {argb: "FF" + VERDE}}}; });
+  totL.getCell(6).numFmt = "#,##0";
+  if (lotes.length) wl.autoFilter = {from: {row: 4, column: 1}, to: {row: 4 + lotes.length, column: colsL.length}};
+  wl.pageSetup.printTitlesRow = "4:4"; pagina(wl);
+
+  const buf = await wb.xlsx.writeBuffer();
+  const p = x => String(x).padStart(2, "0");
+  const nome = `Relatório ${nomeG} ${p(hoje.getDate())}-${p(hoje.getMonth() + 1)}-${hoje.getFullYear()}${filtro === "tudo" ? "" : " - " + NOME_FILTRO[filtro]}.xlsx`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([buf], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast("Relatório baixado");
 }
 
 // ---------------------------------------------------------------------
