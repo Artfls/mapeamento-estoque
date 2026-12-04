@@ -156,6 +156,25 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .bc-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .bc-acoes button{padding:6px 12px;font-size:13px}
 .badge.b-exc{background:var(--exc-bg);color:var(--exc)}
+.tot{margin-bottom:12px}
+.tot-n{display:flex;gap:28px;flex-wrap:wrap}
+.tot-n div{display:flex;flex-direction:column}
+.tot-n span{font-size:12px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+.tot-n b{font-size:22px;font-variant-numeric:tabular-nums}
+.tot-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-top:6px}
+.tot-leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.ferr{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.ferr input{max-width:260px}
+.ferr .fchips{margin:0}
+.tabp{padding:0;overflow:hidden}
+table.plan th.ord{cursor:pointer;user-select:none}
+table.plan th.ord:hover{color:var(--ink)}
+table.plan tr.prow{cursor:pointer}
+table.plan tr.prow:hover td{background:var(--card2)}
+table.plan tr.prow.aberto td{background:var(--card2)}
+.aberto .seta{transform:rotate(90deg)}
+table.plan tr.pdet>td{padding:0;background:var(--bg)}
+.pdet-in{padding:4px 16px 12px 38px}
 .selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--verde);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;z-index:40;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:94vw;white-space:nowrap}
 .selbar button{white-space:nowrap}
 body.comsel main{padding-bottom:90px}
@@ -236,6 +255,11 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
   .kpi .v{font-size:20px}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .tile .p{font-size:20px}
+  .tot-n{gap:16px}.tot-n b{font-size:18px}
+  .pdet-in{padding:4px 10px 10px}
+  table.plan{font-size:12.5px}
+  table.plan th,table.plan td{padding:8px 5px}
+  table.plan .badge{font-size:11px;padding:2px 6px}
   .hero{padding:14px;gap:14px;justify-content:center}
   .hero-t .v{font-size:24px}
   .lanc{grid-template-columns:auto 1fr auto;row-gap:4px}
@@ -347,18 +371,12 @@ tr.lotes-row>td{background:var(--bg);padding:0 10px 10px 34px}
     <section id="painel" class="hidden">
       <div class="ptopo"><div class="gchips" id="gChips"></div><button class="pri" id="btnExcel">⬇ Baixar Excel</button></div>
       <div class="abas" id="abas">
-        <button data-a="resumo">Resumo</button>
-        <button data-a="bobinas">Bobinas</button>
-        <button data-a="pend">Pendências <span id="nPend" class="badge b-warn"></span></button>
+        <button data-a="planilha">Planilha</button>
+        <button data-a="semsaldo">Sem saldo <span id="nSem" class="badge b-exc"></span></button>
       </div>
-      <div id="abaResumo"></div>
-      <div id="abaBobinas" class="hidden">
-        <div class="filtros"><input id="bBusca" inputmode="numeric" placeholder="Buscar bobina ou inspeção"></div>
-        <div class="fchips" id="bFiltros"></div>
-        <div class="fchips" id="bUnis"></div>
-        <div id="listaBob"></div>
-      </div>
-      <div id="abaPend" class="hidden"></div>
+      <div id="aviso"></div>
+      <div id="abaPlan"></div>
+      <div id="abaSem" class="hidden"></div>
     </section>
   </main>
 </div>
@@ -499,7 +517,7 @@ const E = {
   sistema: LS.get("sistema", []), lotes: LS.get("lotes", []),
   fila: [], ultimaSync: 0, erroSync: "",
   tipo: LS.get("tipo", "SLITER"), foto: null,
-  aba: "resumo", fPessoa: "", fCliente: "", fGrupo: "", fUni: "", limite: 60, verTodos: false, sel: new Set(), fStatus: "faltando", fBusca: "",
+  aba: "planilha", fPessoa: "", fCliente: "", fGrupo: "", fUni: "", limite: 60, verTodos: false, sel: new Set(), fStatus: "todas", fBusca: "",
   abertos: new Set(LS.get("abertos", []))
 };
 
@@ -977,28 +995,133 @@ const barraEmp = r => { const t = r.saldo || 1;
 
 function renderPainel() {
   if (E.modo !== "pc") return;
+  if (E.aba !== "planilha" && E.aba !== "semsaldo") E.aba = "planilha";
   const C = calcular();
-  // grupos disponíveis
   const grupos = [...new Set(C.bobinas.map(b => b.grupo))].sort();
   if (E.fGrupo && !grupos.includes(E.fGrupo)) E.fGrupo = "";
   $("gChips").innerHTML = grupos.length > 1 ? [["", "Todos"]].concat(grupos.map(g => [g, g])).map(([v, n]) =>
     `<button data-g="${esc(v)}" class="${E.fGrupo === v ? "on" : ""}">${esc(n)}</button>`).join("") : (grupos[0] ? `<b class="grupo-unico">${esc(grupos[0])}</b>` : "");
   $("gChips").querySelectorAll("[data-g]").forEach(b => b.onclick = () => { E.fGrupo = b.dataset.g; E.fUni = ""; renderPainel(); });
 
-  const bsG = C.bobinas.filter(b => b.status !== "vazia" && (!E.fGrupo || b.grupo === E.fGrupo));
-  const foraG = E.fGrupo ? [] : C.fora;
-  const nDup = C.lotes.filter(l => l._dup).length;
-  const adef = C.bobinas.filter(b => b.unidade === A_DEFINIR && b.status !== "vazia");
-  const nPend = C.fora.length + adef.length + nDup + (E.dupSis ? 1 : 0) + C.lotes.filter(l => !(num(l.peso_kg) > 0)).length;
-  $("nPend").textContent = nPend || "";
+  const doGrupo = b => !E.fGrupo || b.grupo === E.fGrupo || b.fora;
+  const base = C.bobinas.filter(b => b.saldo > 0 && doGrupo(b));
+  const semSaldo = C.bobinas.filter(b => b.saldo <= 0 && b.lotes.length && doGrupo(b)).concat(E.fGrupo ? [] : C.fora);
+  $("nSem").textContent = semSaldo.length || "";
   document.querySelectorAll("#abas button").forEach(x => x.classList.toggle("on", x.dataset.a === E.aba));
-  $("abaResumo").classList.toggle("hidden", E.aba !== "resumo");
-  $("abaBobinas").classList.toggle("hidden", E.aba !== "bobinas");
-  $("abaPend").classList.toggle("hidden", E.aba !== "pend");
+  $("abaPlan").classList.toggle("hidden", E.aba !== "planilha");
+  $("abaSem").classList.toggle("hidden", E.aba !== "semsaldo");
+  $("aviso").innerHTML = E.dupSis ? `<div class="aviso">⚠ ${E.dupSis} bobina(s) cadastrada(s) em duplicidade. <button class="link" id="btnDup">Corrigir agora</button></div>` : "";
+  if ($("btnDup")) $("btnDup").onclick = corrigirDuplicadas;
+  if (E.aba === "planilha") renderPlanilha(base); else renderSemSaldo(semSaldo);
+}
 
-  if (E.aba === "resumo") renderResumo(C, bsG, foraG);
-  else if (E.aba === "bobinas") renderBobinas(bsG, foraG);
-  else renderPendencias(C, adef, nDup);
+const COLS = {
+  bobina: ["Bobina", b => +b.bobina], unidade: ["Unidade", b => b.unidade], produto: ["Produto", b => b.produto],
+  saldo: ["Saldo", b => b.saldo], achado: ["Achado", b => b.achado], falta: ["Falta", b => b.falta - b.exced],
+  status: ["Status", b => ({nao: 0, parcial: 1, exced: 2, ok: 3}[b.status])], n: ["Lanç.", b => b.lotes.length]
+};
+function ordenar(lista) {
+  const o = E.ord || {col: "falta", dir: -1}, f = COLS[o.col][1];
+  return lista.sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * o.dir || a.bobina.localeCompare(b.bobina); });
+}
+const thOrd = (col, cls = "") => { const o = E.ord || {col: "falta", dir: -1};
+  return `<th class="${cls} ord" data-ord="${col}">${COLS[col][0]}${o.col === col ? (o.dir > 0 ? " ▲" : " ▼") : ""}</th>`; };
+function avisosLinha(b) {
+  const sp = b.lotes.filter(l => !(num(l.peso_kg) > 0)).length, dp = b.lotes.some(l => l._dup);
+  return (sp ? ` <span class="badge b-warn" title="Lançamento sem peso">sem peso</span>` : "") + (dp ? ` <span class="badge b-warn" title="Lançamentos com mesma medida e peso">dup?</span>` : "")
+    + (b.movido ? ' <span class="badge b-info" title="Cliente alterado no app">movida</span>' : "");
+}
+
+const FILTROS_P = [["todas", "Todas"], ["faltando", "Faltando"], ["nao", "Não achadas"], ["parcial", "Parciais"], ["ok", "Resolvidas"], ["exced", "Acima do saldo"]];
+function renderPlanilha(base) {
+  if (!E.sistema.length) { $("abaPlan").innerHTML = `<div class="card vazio">Importe a planilha do sistema para começar.<br><br><button class="pri" onclick="abrirImportar()">Importar planilha do sistema</button></div>`; return; }
+  const unids = [...new Set(base.map(b => b.unidade).filter(Boolean))].sort((a, b) => (a === A_DEFINIR) - (b === A_DEFINIR) || a.localeCompare(b));
+  if (E.fUni && !unids.includes(E.fUni)) E.fUni = "";
+  const daUni = base.filter(b => !E.fUni || b.unidade === E.fUni);
+  const r = somar(daUni), acima = daUni.reduce((t, b) => t + b.exced, 0);
+  const fs = E.fStatus && FILTROS_P.some(f => f[0] === E.fStatus) ? E.fStatus : "todas";
+  const passa = (b, k) => k === "todas" ? true : k === "faltando" ? (b.status === "nao" || b.status === "parcial") : b.status === k;
+  let lista = E.fBusca ? daUni.filter(b => b.bobina.includes(E.fBusca) || String(b.inspecao || "").includes(E.fBusca)) : daUni.filter(b => passa(b, fs));
+  ordenar(lista);
+  const T = r.saldo || 1;
+  $("abaPlan").innerHTML = `
+    <div class="card tot">
+      <div class="tot-n"><div><span>Saldo da planilha</span><b>${t1(r.saldo)}</b></div>
+        <div><span>Achado dentro do saldo</span><b style="color:var(--ok)">${t1(r.resolvido)}</b></div>
+        <div><span>Falta achar</span><b style="color:var(--bad)">${t1(r.falta)}</b></div>
+        <div><span>Fechado</span><b>${Math.floor(r.pct)}%</b></div>
+        ${acima ? `<div><span>Acima do saldo</span><b class="exc-v">+${fmtT(acima)}</b></div>` : ""}</div>
+      <div class="emp" style="margin-top:10px;height:12px"><i style="width:${r.resolvido / T * 100}%;background:var(--ok)"></i><i style="width:${r.faltaParc / T * 100}%;background:var(--warn)"></i><i style="width:${r.faltaNao / T * 100}%;background:var(--bad)"></i></div>
+      <div class="tot-leg"><span><i style="background:var(--ok)"></i>achado</span><span><i style="background:var(--warn)"></i>falta nas parciais (${t1(r.faltaParc)})</span><span><i style="background:var(--bad)"></i>falta nas não achadas (${t1(r.faltaNao)})</span></div>
+    </div>
+    <div class="ferr">
+      <input id="bBusca" inputmode="numeric" placeholder="Buscar bobina ou inspeção" value="${esc(E.fBusca)}">
+      ${unids.length > 1 ? `<div class="fchips">${[["", "Todas as unidades"]].concat(unids.map(u => [u, u])).map(([v, n]) => `<button data-u="${esc(v)}" class="${E.fUni === v ? "on" : ""}">${esc(n)}</button>`).join("")}</div>` : ""}
+    </div>
+    <div class="fchips">${FILTROS_P.map(([k, n]) => `<button data-s="${k}" class="${fs === k && !E.fBusca ? "on" : ""} ${k === "exced" ? "f-exc" : ""}">${n} <span>${daUni.filter(b => passa(b, k)).length}</span></button>`).join("")}</div>
+    <div class="card tabp"><div class="tbl-wrap"><table class="plan">
+      <thead><tr><th style="width:20px"></th>${thOrd("bobina")}${thOrd("unidade", "hide-sm")}${thOrd("produto", "hide-sm")}${thOrd("saldo", "num")}${thOrd("achado", "num")}${thOrd("falta", "num")}${thOrd("status")}${thOrd("n", "num hide-sm")}</tr></thead>
+      <tbody>${lista.length ? lista.map(linhaPlan).join("") : `<tr><td colspan="9" class="vazio">${E.fBusca ? "Nenhuma bobina com esse número na planilha." : "Nenhuma bobina nesse filtro."}</td></tr>`}</tbody>
+    </table></div></div>`;
+  ligarPlan($("abaPlan"));
+}
+
+function linhaPlan(b) {
+  const k = "b:" + b.bobina, ab = E.abertos.has(k) || (E.fBusca && b.bobina === E.fBusca);
+  const falta = b.exced > 0 ? `<b class="exc-v">+${fmtT(b.exced)}</b>` : b.falta > 0 ? fmtT(b.falta) : `<span style="color:var(--ok)">0,000 t</span>`;
+  return `<tr class="prow ${ab ? "aberto" : ""}" data-k="${esc(k)}">
+    <td><span class="seta">▶</span></td>
+    <td class="mono">${esc(b.bobina)}${avisosLinha(b)}</td>
+    <td class="hide-sm">${esc(b.unidade || b.grupo)}</td>
+    <td class="hide-sm small muted">${esc(b.produto || "")}</td>
+    <td class="num">${fmtT(b.saldo)}</td>
+    <td class="num">${b.achado ? fmtT(b.achado) : '<span class="muted">—</span>'}</td>
+    <td class="num">${falta}</td>
+    <td>${b.status === "exced" ? '<span class="badge b-exc">Acima do saldo</span>' : STATUS[b.status][0]}</td>
+    <td class="num hide-sm">${b.lotes.length || ""}</td></tr>
+    ${ab ? `<tr class="pdet"><td colspan="9">${detalheBobina(b)}</td></tr>` : ""}`;
+}
+
+function detalheBobina(b) {
+  return `<div class="pdet-in">
+    ${b.lotes.length ? b.lotes.map(linhaLanc).join("") : `<div class="muted small" style="padding:6px 0">Nenhum lançamento ainda.</div>`}
+    <div class="bc-acoes">
+      <button class="pri" data-lanc="${esc(b.bobina)}">+ Lançamento</button>
+      ${b.fora ? `<button data-add="${esc(b.bobina)}">Cadastrar no sistema</button>` : `<button data-mover="${esc(b.bobina)}">Mover para outro cliente…</button>`}
+      <span class="muted small" style="margin-left:auto">${b.inspecao ? "Inspeção " + esc(b.inspecao) : ""}</span>
+    </div></div>`;
+}
+
+function ligarPlan(raiz) {
+  raiz.querySelectorAll("tr.prow[data-k]").forEach(el => el.onclick = () => alternar(el.dataset.k));
+  raiz.querySelectorAll("th[data-ord]").forEach(th => th.onclick = () => {
+    const o = E.ord || {col: "falta", dir: -1}, c = th.dataset.ord;
+    E.ord = {col: c, dir: o.col === c ? -o.dir : (c === "bobina" || c === "unidade" || c === "produto" ? 1 : -1)}; renderPainel(); });
+  raiz.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { E.fStatus = b.dataset.s; E.fBusca = ""; renderPainel(); });
+  raiz.querySelectorAll("[data-u]").forEach(b => b.onclick = () => { E.fUni = b.dataset.u; renderPainel(); });
+  const bb = raiz.querySelector("#bBusca");
+  if (bb) bb.oninput = e => { E.fBusca = soDig(e.target.value); renderPainel(); const n = $("bBusca"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+  ligarCards(raiz);
+}
+
+function renderSemSaldo(lista) {
+  const tot = lista.reduce((t, b) => t + b.achado, 0);
+  ordenar(lista);
+  $("abaSem").innerHTML = `
+    <div class="card tot"><div class="tot-n">
+      <div><span>Achado sem saldo</span><b class="exc-v">${t1(tot)}</b></div>
+      <div><span>Bobinas</span><b>${lista.length}</b></div></div>
+      <p class="small muted" style="margin:8px 0 0">Material encontrado no físico cuja bobina está com saldo zerado no sistema, foi cadastrada no app ou não existe na planilha. Cada uma precisa ser verificada no sistema.</p></div>
+    <div class="card tabp"><div class="tbl-wrap"><table class="plan">
+      <thead><tr><th style="width:20px"></th>${thOrd("bobina")}<th>Origem</th>${thOrd("produto", "hide-sm")}${thOrd("achado", "num")}${thOrd("n", "num")}</tr></thead>
+      <tbody>${lista.length ? lista.map(b => { const k = "b:" + b.bobina, ab = E.abertos.has(k);
+        const orig = b.fora ? '<span class="badge b-bad">não existe na planilha</span>' : b.manual ? '<span class="badge b-info">cadastrada no app</span>' : `<span class="badge b-mut">saldo zerado</span>`;
+        return `<tr class="prow ${ab ? "aberto" : ""}" data-k="${esc(k)}"><td><span class="seta">▶</span></td>
+          <td class="mono">${esc(b.bobina)}${avisosLinha(b)}</td><td>${orig} <span class="small muted">${esc(b.unidade && b.unidade !== A_DEFINIR ? b.unidade : "")}</span></td>
+          <td class="hide-sm small muted">${esc(b.produto || "")}</td><td class="num exc-v">${fmtT(b.achado)}</td><td class="num">${b.lotes.length}</td></tr>
+          ${ab ? `<tr class="pdet"><td colspan="6">${detalheBobina(b)}</td></tr>` : ""}`; }).join("") : `<tr><td colspan="6" class="vazio">Nenhuma bobina sem saldo foi achada. 👍</td></tr>`}</tbody>
+    </table></div></div>`;
+  ligarPlan($("abaSem"));
 }
 
 function renderResumo(C, bs, fora) {
@@ -1204,7 +1327,6 @@ function novoLancamento(bob) {
 }
 
 document.querySelectorAll("#abas button").forEach(b => b.onclick = () => { E.aba = b.dataset.a; renderPainel(); window.scrollTo(0, 0); });
-$("bBusca").addEventListener("input", e => { E.fBusca = soDig(e.target.value); renderPainel(); });
 $("btnExcel").onclick = () => exportar();
 
 // ---------------------------------------------------------------------
